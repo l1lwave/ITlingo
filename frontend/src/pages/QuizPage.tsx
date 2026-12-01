@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type AnswerResult, type Question, type Session, type Topic } from '../api';
-import { Byte, CheckIcon, FlameIcon, XIcon } from '../components/mascot';
+import { Byte, FlameIcon, XIcon } from '../components/mascot';
 import LessonComplete, { type LessonSummary } from '../components/lesson/LessonComplete';
+import QuizOptions from '../components/lesson/QuizOptions';
+import QuizResultPanel from '../components/lesson/QuizResultPanel';
 import StreakScreen from '../components/lesson/StreakScreen';
 import { useStats } from '../components/nav';
 import { useI18n, type Lang } from '../i18n';
@@ -182,65 +184,21 @@ export default function QuizPage({ session }: Props) {
         <h1 className="quiz-prompt">{current.prompt}</h1>
       </div>
 
-      <ul className="quiz-options">
-        {current.options.map((opt, i) => {
-          const isCorrect = result !== null && i === result.correctIndex;
-          const isWrong = result !== null && !result.correct && i === selected;
-          const isSelected = result === null && i === selected;
-          const classes = ['quiz-option', isSelected && 'is-selected', isCorrect && 'is-correct', isWrong && 'is-wrong']
-            .filter(Boolean)
-            .join(' ');
-          // The mark repeats the colour state with a shape: check, cross or number.
-          const mark = isCorrect ? <CheckIcon size={18} /> : isWrong ? <XIcon size={18} /> : i + 1;
-          return (
-            <li key={i}>
-              <button
-                type="button"
-                className={classes}
-                disabled={result !== null}
-                aria-pressed={selected === i}
-                onClick={() => setSelected(i)}
-              >
-                <span className="quiz-option-mark" aria-hidden="true">{mark}</span>
-                <span className="quiz-option-text">{opt}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <QuizOptions
+        options={current.options}
+        selected={selected}
+        result={result}
+        onSelect={setSelected}
+      />
 
-      <footer className="quiz-footer">
-        <div
-          className={result ? `quiz-panel ${result.correct ? 'is-correct' : 'is-wrong'}` : 'quiz-panel'}
-          aria-live="polite"
-        >
-          {result && (
-            <>
-              <p className="quiz-verdict">
-                {result.correct ? <CheckIcon size={24} /> : <XIcon size={24} />}
-                <span>{result.correct ? t('quiz.correct') : t('quiz.wrong')}</span>
-                {result.correct && result.xpGained > 0 && (
-                  <span className="quiz-xp">{t('quiz.xpGained', { xp: result.xpGained })}</span>
-                )}
-              </p>
-              {!result.correct && (
-                <p className="quiz-correct-answer">
-                  {t('quiz.correctAnswer', { answer: current.options[result.correctIndex] })}
-                </p>
-              )}
-              {result.explanation && <p className="quiz-explanation">{result.explanation}</p>}
-              <button ref={panelButton} type="button" className={result.correct ? 'btn btn-teal' : 'btn btn-red'} onClick={next}>
-                {result.correct ? t('quiz.continue') : t('quiz.gotIt')}
-              </button>
-            </>
-          )}
-        </div>
-        {!result && (
-          <button type="button" className="btn btn-teal" disabled={selected === null} onClick={submit}>
-            {t('quiz.check')}
-          </button>
-        )}
-      </footer>
+      <QuizResultPanel
+        result={result}
+        correctText={result ? current.options[result.correctIndex] : ''}
+        canCheck={selected !== null}
+        onCheck={submit}
+        onContinue={next}
+        buttonRef={panelButton}
+      />
     </section>
   );
 }
