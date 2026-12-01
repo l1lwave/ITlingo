@@ -1,3 +1,5 @@
+import type { Lang } from './i18n';
+
 export type Session = {
   token: string;
   userId: string;
@@ -54,6 +56,10 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
   return res.json() as Promise<T>;
 }
 
+function langQuery(lang: Lang): string {
+  return new URLSearchParams({ lang }).toString();
+}
+
 export const api = {
   register: (email: string, displayName: string, password: string) =>
     request<Session>('/api/auth/register', {
@@ -62,9 +68,15 @@ export const api = {
     }),
   login: (email: string, password: string) =>
     request<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  topics: () => request<Topic[]>('/api/topics'),
-  questions: (slug: string) => request<Question[]>(`/api/topics/${slug}/questions`),
-  answer: (token: string, questionId: number, selectedIndex: number) =>
-    request<AnswerResult>('/api/answers', { method: 'POST', body: JSON.stringify({ questionId, selectedIndex }) }, token),
+  // Content endpoints take the interface language; the backend falls back to English.
+  topics: (lang: Lang = 'en') => request<Topic[]>(`/api/topics?${langQuery(lang)}`),
+  questions: (slug: string, lang: Lang = 'en') =>
+    request<Question[]>(`/api/topics/${encodeURIComponent(slug)}/questions?${langQuery(lang)}`),
+  answer: (token: string, questionId: number, selectedIndex: number, lang: Lang = 'en') =>
+    request<AnswerResult>(
+      `/api/answers?${langQuery(lang)}`,
+      { method: 'POST', body: JSON.stringify({ questionId, selectedIndex }) },
+      token,
+    ),
   stats: (token: string) => request<Stats>('/api/me/stats', {}, token),
 };

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import '@fontsource-variable/inter';
 import '../components/login/login.css';
 import type { Session } from '../api';
+import { LanguageSwitch, useI18n, type MessageKey } from '../i18n';
 import AuroraBackground from '../components/login/AuroraBackground';
 import EmailForm from '../components/login/EmailForm';
 import LoginOptions from '../components/login/LoginOptions';
@@ -15,13 +16,15 @@ const TOAST_MS = 2200;
 // Matches the panel slide-in in login.css, so focus lands after the email panel is in place.
 const SLIDE_IN_MS = 320;
 const PROVIDER_TOASTS = {
-  apple: 'Вход через Apple скоро будет доступен',
-  google: 'Вход через Google скоро будет доступен',
-} as const;
+  apple: 'login.comingSoonApple',
+  google: 'login.comingSoonGoogle',
+} as const satisfies Record<'apple' | 'google', MessageKey>;
 
 export default function LoginPage({ onLogin }: Props) {
+  const { t } = useI18n();
   const [emailOpen, setEmailOpen] = useState(false);
-  const [toast, setToast] = useState({ text: '', visible: false });
+  // The toast keeps a key, not text, so it follows a language switch while visible.
+  const [toast, setToast] = useState<{ key: MessageKey | null; visible: boolean }>({ key: null, visible: false });
   const [lastMethod] = useState(readLastLoginMethod);
   const emailButtonRef = useRef<HTMLButtonElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
@@ -32,10 +35,10 @@ export default function LoginPage({ onLogin }: Props) {
 
   useThemeColor('#05070d');
 
-  const showToast = (text: string) => {
-    setToast({ text, visible: true });
+  const showToast = (key: MessageKey) => {
+    setToast({ key, visible: true });
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast({ text, visible: false }), TOAST_MS);
+    toastTimer.current = window.setTimeout(() => setToast({ key, visible: false }), TOAST_MS);
   };
 
   const openEmail = () => {
@@ -87,8 +90,10 @@ export default function LoginPage({ onLogin }: Props) {
       <div className={emailOpen ? 'login-frame login-email-mode' : 'login-frame'}>
         <AuroraBackground />
 
+        <LanguageSwitch variant="dark" className="login-lang" />
+
         <div className={toast.visible ? 'login-toast login-show' : 'login-toast'} role="status" aria-live="polite">
-          {toast.text}
+          {toast.key ? t(toast.key) : null}
         </div>
 
         <section className="login-bottom">
@@ -102,7 +107,7 @@ export default function LoginPage({ onLogin }: Props) {
               aria-hidden={!emailOpen}
               onClick={closeEmail}
             >
-              Назад
+              {t('login.back')}
             </button>
           </div>
 
@@ -118,7 +123,7 @@ export default function LoginPage({ onLogin }: Props) {
           </div>
 
           <p className="login-legal">
-            <a href="#">Политика конфиденциальности</a> · <a href="#">Условия использования</a>
+            <a href="#">{t('login.privacyPolicy')}</a> · <a href="#">{t('login.termsOfUse')}</a>
           </p>
         </section>
       </div>
