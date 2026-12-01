@@ -25,8 +25,8 @@ export default function App() {
         <Link to="/" className="brand">ITlingo</Link>
         {session ? (
           <div className="user">
-            <span>{session.name}</span>
-            <button onClick={logout}>Log out</button>
+            <span className="user-name">{session.name}</span>
+            <button className="btn-ghost" onClick={logout}>Log out</button>
           </div>
         ) : null}
       </header>
