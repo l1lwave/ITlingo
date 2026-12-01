@@ -136,6 +136,15 @@ class ProgressControllerTest {
     }
 
     @Test
+    void shouldReturn400WhenSelectedIndexIsMissing() throws Exception {
+        givenValidTokenForUser();
+
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":1}")))
+                .andExpect(status().isBadRequest());
+        verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
+    }
+
+    @Test
     void shouldReturn400WhenSelectedIndexIsNegative() throws Exception {
         givenValidTokenForUser();
 

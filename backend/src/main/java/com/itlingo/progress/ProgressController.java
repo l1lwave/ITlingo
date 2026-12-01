@@ -37,6 +37,7 @@ public class ProgressController {
         return progressService.getStats(authentication.getName());
     }
 
-    public record AnswerRequest(@NotNull Long questionId, @Min(0) int selectedIndex) {
+    // Integer (not int) so a missing selectedIndex is rejected with 400 instead of defaulting to 0.
+    public record AnswerRequest(@NotNull Long questionId, @NotNull @Min(0) Integer selectedIndex) {
     }
 }
