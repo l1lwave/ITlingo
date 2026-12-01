@@ -90,6 +90,17 @@ export default function AuroraBackground() {
       else startLoop();
     };
 
+    // Reduced motion switched on: stop the loop and leave one static frame.
+    // Switched off: resume the loop (startLoop still respects document.hidden).
+    const onMotionPreferenceChange = () => {
+      if (reduceMotion.matches) {
+        stopLoop();
+        drawStars(performance.now());
+      } else {
+        startLoop();
+      }
+    };
+
     const onResize = () => {
       clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
@@ -102,12 +113,14 @@ export default function AuroraBackground() {
     drawStars(0);
     startLoop();
     document.addEventListener('visibilitychange', onVisibilityChange);
+    reduceMotion.addEventListener('change', onMotionPreferenceChange);
     window.addEventListener('resize', onResize);
 
     return () => {
       stopLoop();
       clearTimeout(resizeTimer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      reduceMotion.removeEventListener('change', onMotionPreferenceChange);
       window.removeEventListener('resize', onResize);
     };
   }, []);

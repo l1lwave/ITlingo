@@ -45,6 +45,7 @@
 }
 
 .login-screen button:disabled {
+  background: none;
   box-shadow: none;
   transform: none;
   cursor: not-allowed;
@@ -289,18 +290,25 @@
   transform: scale(0.98);
 }
 
-/* Icon sits 18 px from the left edge, vertically centred. */
+/* Icon sits 18 px from the left edge, vertically centred without transform
+   (index.css removes transforms under reduced motion). */
 .login-screen .login-btn-icon {
   position: absolute;
   left: 18px;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 0;
+  bottom: 0;
+  margin: auto 0;
+  height: 20px;
   display: block;
 }
 
 .login-screen .login-btn-light {
   background: #fff;
   color: #0b0b0f;
+}
+
+.login-screen .login-btn-light:disabled {
+  background: #fff;
 }
 
 .login-screen .login-btn-light:active:not(:disabled) {
@@ -319,6 +327,7 @@
 }
 
 .login-screen .login-btn-dark:disabled {
+  background: var(--login-dark-btn);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
@@ -432,13 +441,18 @@
   border: 0;
 }
 
-/* Small confirmation message (demo only: there is no real sign-in). */
+/* Small confirmation message (demo only: there is no real sign-in).
+   Centred with left/right/margin instead of translate(-50%), so it stays centred
+   when index.css removes transforms under reduced motion. */
 .login-screen .login-toast {
   position: absolute;
   z-index: 5;
   top: calc(16px + env(safe-area-inset-top));
-  left: 50%;
-  transform: translate(-50%, -8px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  transform: translateY(-8px);
   padding: 10px 16px;
   border-radius: 999px;
   background: rgba(27, 27, 32, 0.92);
@@ -453,7 +467,7 @@
 
 .login-screen .login-toast.login-show {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translateY(0);
 }
 
 @media (prefers-reduced-motion: reduce) {
