@@ -17,16 +17,23 @@ export default function TopicsPage({ session }: Props) {
   return (
     <section>
       <div className="stats">
-        <div className="stat">XP <strong>{stats?.xp ?? '–'}</strong></div>
-        <div className="stat">Streak <strong>{stats?.streakDays ?? '–'} day(s)</strong></div>
+        <div className="stat" aria-label={`Streak: ${stats?.streakDays ?? '–'} days`}>
+          🔥 {stats?.streakDays ?? '–'}
+        </div>
+        <div className="stat" aria-label={`Experience: ${stats?.xp ?? '–'} XP`}>
+          ⭐ {stats?.xp ?? '–'} XP
+        </div>
       </div>
       <h1>Choose a topic</h1>
       {error && <p className="error">{error}</p>}
       <div className="grid">
         {topics.map((t) => (
           <Link key={t.slug} to={`/topics/${t.slug}`} className="card topic">
-            <h2>{t.title}</h2>
-            <p>{t.description}</p>
+            <div className="topic-text">
+              <h2>{t.title}</h2>
+              <p>{t.description}</p>
+            </div>
+            <span className="chevron" aria-hidden="true">›</span>
           </Link>
         ))}
       </div>

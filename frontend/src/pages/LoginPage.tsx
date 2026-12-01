@@ -35,12 +35,26 @@ export default function LoginPage({ onLogin }: Props) {
         {mode === 'register' && (
           <label>
             Display name
-            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={100} />
+            <input
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              required
+              maxLength={100}
+              autoComplete="nickname"
+            />
           </label>
         )}
         <label>
           Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </label>
         <label>
           Password
@@ -48,6 +62,7 @@ export default function LoginPage({ onLogin }: Props) {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             required
             minLength={8}
           />
