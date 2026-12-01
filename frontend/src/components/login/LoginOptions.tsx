@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
+import { useI18n } from '../../i18n';
 import { AppleIcon, GoogleIcon, MailIcon } from './LoginIcons';
 import type { LoginMethod } from './loginStorage';
 
@@ -10,26 +11,27 @@ type Props = {
   onEmail: () => void;
 };
 
-// The three sign-in choices. The "Последний вход" badge marks the method used last time.
+// The three sign-in choices. The "Last used" badge marks the method used last time.
 export default function LoginOptions({ hidden, lastMethod, emailButtonRef, onProvider, onEmail }: Props) {
+  const { t } = useI18n();
   const badge = (method: LoginMethod): ReactNode =>
-    lastMethod === method ? <span className="login-badge">Последний вход</span> : null;
+    lastMethod === method ? <span className="login-badge">{t('login.lastUsed')}</span> : null;
 
   return (
     <div className="login-panel login-options" data-hidden={hidden ? 'true' : 'false'} aria-hidden={hidden}>
       <button className="login-btn login-btn-light" type="button" onClick={() => onProvider('apple')}>
         <AppleIcon className="login-btn-icon" />
-        Продолжить с Apple
+        {t('login.continueApple')}
         {badge('apple')}
       </button>
       <button className="login-btn login-btn-light" type="button" onClick={() => onProvider('google')}>
         <GoogleIcon className="login-btn-icon" />
-        Продолжить с Google
+        {t('login.continueGoogle')}
         {badge('google')}
       </button>
       <button ref={emailButtonRef} className="login-btn login-btn-dark" type="button" onClick={onEmail}>
         <MailIcon className="login-btn-icon" />
-        Продолжить с почтой
+        {t('login.continueEmail')}
         {badge('email')}
       </button>
     </div>

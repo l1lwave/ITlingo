@@ -13,6 +13,7 @@
   --login-radius: 14px;
   --login-btn-h: 52px;
   --login-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --login-lang-top: calc(12px + env(safe-area-inset-top));
 
   min-height: 100dvh;
   background: var(--login-bg);
@@ -221,7 +222,7 @@
   letter-spacing: -0.6px;
 }
 
-/* "Назад" sits in the brand row and appears only in email mode, so the layout never jumps. */
+/* "Back" sits in the brand row and appears only in email mode, so the layout never jumps. */
 .login-screen .login-back {
   margin-left: auto;
   padding: 0 4px;
@@ -249,7 +250,7 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px; /* room for the "Последний вход" badge between buttons */
+  gap: 12px; /* room for the "Last used" badge between buttons */
   transition: opacity 320ms var(--login-ease), transform 420ms var(--login-ease), visibility 0s linear 0s;
 }
 
@@ -346,7 +347,7 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-/* "Последний вход" badge in the top-right corner of a button. */
+/* "Last used" badge in the top-right corner of a button. */
 .login-screen .login-badge {
   position: absolute;
   top: -8px;
@@ -383,7 +384,7 @@
   border-radius: 8px;
 }
 
-/* "Нет аккаунта? Создать" under the email submit button. */
+/* "No account? Create one" link under the email submit button. */
 .login-screen .login-switch {
   align-self: center;
 }
@@ -482,13 +483,23 @@
   border: 0;
 }
 
+/* RU / EN switch (src/i18n/LanguageSwitch), top right inside the safe area. It is positioned
+   absolutely, so it never changes the height of the frame or the position of the brand row. */
+.login-screen .login-lang {
+  position: absolute;
+  z-index: 6;
+  top: var(--login-lang-top);
+  right: 16px;
+}
+
 /* Small confirmation message (demo only: there is no real sign-in).
    Centred with left/right/margin instead of translate(-50%), so it stays centred
-   when index.css removes transforms under reduced motion. */
+   when index.css removes transforms under reduced motion. It sits 8 px below the 44 px
+   language switch, so even a long English text can never overlap it. */
 .login-screen .login-toast {
   position: absolute;
   z-index: 5;
-  top: calc(16px + env(safe-area-inset-top));
+  top: calc(var(--login-lang-top) + 44px + 8px);
   left: 0;
   right: 0;
   margin: 0 auto;

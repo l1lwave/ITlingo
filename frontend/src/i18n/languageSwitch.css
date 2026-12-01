@@ -1,0 +1,94 @@
+/* RU / EN segmented control. Every class starts with lang-switch.
+   index.css styles every button (green fill, 3D shadow, full width, min-height 48px, press
+   movement at specificity 0,2,1) and login.css resets buttons under .login-screen (0,1,1 and
+   0,3,1 for :active). Button rules here are therefore written as .lang-switch .lang-switch-btn
+   (0,2,0) and the :active rule at 0,4,0, so they win in both places.
+
+   Geometry: each option is a 44 x 44 px touch target. The visible track is inset 4 px inside
+   the control (drawn by ::before), and the pressed option shows a pill inset 6 px (transparent
+   border + background-clip), so the control looks compact but stays easy to tap.
+   No transforms are used: index.css removes them under reduced motion. */
+
+.lang-switch {
+  --lang-switch-track: rgba(255, 255, 255, 0.1);
+  --lang-switch-track-edge: rgba(255, 255, 255, 0.14);
+  --lang-switch-text: rgba(255, 255, 255, 0.72);
+  --lang-switch-pill: #fff;
+  --lang-switch-pill-text: #05070d;
+  --lang-switch-focus: #00c2ff;
+
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: stretch;
+  width: auto;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+}
+
+.lang-switch::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 999px;
+  background: var(--lang-switch-track);
+  box-shadow: inset 0 0 0 1px var(--lang-switch-track-edge);
+  pointer-events: none;
+}
+
+.lang-switch-light {
+  --lang-switch-track: var(--border, #e5e7eb);
+  --lang-switch-track-edge: rgba(0, 0, 0, 0.04);
+  --lang-switch-text: var(--muted, #6b7280);
+  --lang-switch-pill: var(--surface, #fff);
+  --lang-switch-pill-text: var(--green-dark, #15803d);
+  --lang-switch-focus: var(--blue, #2563eb);
+}
+
+.lang-switch .lang-switch-btn {
+  position: relative; /* above the ::before track */
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0 4px;
+  border: 6px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  background-clip: padding-box;
+  box-shadow: none;
+  transform: none;
+  color: var(--lang-switch-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.lang-switch .lang-switch-btn[aria-pressed='true'] {
+  background: var(--lang-switch-pill);
+  background-clip: padding-box;
+  color: var(--lang-switch-pill-text);
+  cursor: default;
+}
+
+.lang-switch .lang-switch-btn:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  opacity: 0.8;
+}
+
+.lang-switch .lang-switch-btn:focus-visible {
+  outline: 2px solid var(--lang-switch-focus);
+  outline-offset: -4px;
+}
+
+.lang-switch-light .lang-switch-btn[aria-pressed='true'] {
+  /* Soft lift for the pill on the light track; drawn inside the transparent border. */
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}

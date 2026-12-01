@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { api, type Session } from '../../api';
+import { messageText, useI18n, type Message } from '../../i18n';
 import { errorMessage, validate, type EmailField, type EmailMode } from './emailFormRules';
 import { saveLastLoginMethod } from './loginStorage';
 
@@ -11,13 +12,14 @@ type Props = {
 
 const ALERT_ID = 'login-email-alert';
 
-// Email sign-in panel; "Нет аккаунта? Создать" switches it to registration in place.
+// Email sign-in panel; the "No account? Create one" link switches it to registration in place.
 export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<EmailMode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<{ field: EmailField | null; message: string } | null>(null);
+  const [error, setError] = useState<{ field: EmailField | null; message: Message } | null>(null);
   const [busy, setBusy] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -68,7 +70,7 @@ export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
     >
       {isRegister && (
         <>
-          <label className="login-sr-only" htmlFor="login-name">Имя</label>
+          <label className="login-sr-only" htmlFor="login-name">{t('login.nameLabel')}</label>
           <input
             ref={nameRef}
             id="login-name"
@@ -76,14 +78,14 @@ export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
             type="text"
             autoComplete="nickname"
             maxLength={100}
-            placeholder="Имя"
+            placeholder={t('login.nameLabel')}
             value={name}
             onChange={(e) => setName(e.target.value)}
             {...fieldA11y('name')}
           />
         </>
       )}
-      <label className="login-sr-only" htmlFor="login-email">Почта</label>
+      <label className="login-sr-only" htmlFor="login-email">{t('login.emailLabel')}</label>
       <input
         ref={emailRef}
         id="login-email"
@@ -93,33 +95,33 @@ export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
         autoComplete="email"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder="Почта"
+        placeholder={t('login.emailLabel')}
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         {...fieldA11y('email')}
       />
-      <label className="login-sr-only" htmlFor="login-password">Пароль</label>
+      <label className="login-sr-only" htmlFor="login-password">{t('login.passwordLabel')}</label>
       <input
         ref={passwordRef}
         id="login-password"
         className="login-field"
         type="password"
         autoComplete={isRegister ? 'new-password' : 'current-password'}
-        placeholder="Пароль"
+        placeholder={t('login.passwordLabel')}
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         {...fieldA11y('password')}
       />
       {error && (
         <p id={ALERT_ID} className="login-alert" role="alert">
-          {error.message}
+          {messageText(t, error.message)}
         </p>
       )}
       <button className="login-btn login-btn-light" type="submit" disabled={busy} aria-busy={busy}>
-        {isRegister ? 'Создать аккаунт' : 'Войти'}
+        {isRegister ? t('login.createAccount') : t('login.signIn')}
       </button>
       <button className="login-switch" type="button" onClick={switchMode}>
-        {isRegister ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Создать'}
+        {isRegister ? t('login.toLogin') : t('login.toRegister')}
       </button>
     </form>
   );

@@ -1,6 +1,6 @@
 type IconProps = { className?: string };
 
-// Apple logo for the "Продолжить с Apple" button.
+// Apple logo for the "Continue with Apple" button.
 export function AppleIcon({ className }: IconProps) {
   return (
     <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="#000" aria-hidden="true">
@@ -9,7 +9,7 @@ export function AppleIcon({ className }: IconProps) {
   );
 }
 
-// Multicolour Google "G" for the "Продолжить с Google" button.
+// Multicolour Google "G" for the "Continue with Google" button.
 export function GoogleIcon({ className }: IconProps) {
   return (
     <svg className={className} width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
@@ -21,7 +21,7 @@ export function GoogleIcon({ className }: IconProps) {
   );
 }
 
-// Envelope for the "Продолжить с почтой" button (stroke icon, white on dark).
+// Envelope for the "Continue with email" button (stroke icon, white on dark).
 export function MailIcon({ className }: IconProps) {
   return (
     <svg
