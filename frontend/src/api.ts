@@ -19,6 +19,17 @@ export type Stats = { xp: number; streakDays: number };
 
 const SESSION_KEY = 'itlingo.session';
 
+// Thrown by every API call that gets a non-2xx response; status lets callers map errors.
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export function loadSession(): Session | null {
   const raw = localStorage.getItem(SESSION_KEY);
   return raw ? (JSON.parse(raw) as Session) : null;
@@ -38,7 +49,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
   const res = await fetch(path, { ...options, headers: { ...headers, ...(options.headers as Record<string, string>) } });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    throw new Error(body?.error ?? `Request failed (${res.status})`);
+    throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
   }
   return res.json() as Promise<T>;
 }

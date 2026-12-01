@@ -373,6 +373,26 @@
   align-self: center;
 }
 
+/* In sign-in mode the email panel (two fields + submit) is exactly as tall as the three option
+   buttons, so opening it never moves the brand row. The switch link therefore hangs below the
+   panel, in the spot of the legal line, which is hidden while the email panel is open. */
+.login-screen .login-email {
+  position: relative;
+}
+
+.login-screen .login-email .login-switch {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
+}
+
+.login-screen .login-frame.login-email-mode .login-legal {
+  visibility: hidden;
+}
+
 /* ---------- Email form ---------- */
 
 .login-screen .login-email {

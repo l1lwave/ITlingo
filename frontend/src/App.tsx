@@ -19,6 +19,16 @@ export default function App() {
     navigate('/login');
   };
 
+  // Signed out: only the full-screen login route, without the top bar and the <main> wrapper.
+  if (!session) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage onLogin={handleSession} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
   return (
     <div className="app">
       <header className="topbar">
