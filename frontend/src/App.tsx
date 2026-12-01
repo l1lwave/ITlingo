@@ -4,10 +4,12 @@ import { loadSession, saveSession, type Session } from './api';
 import LoginPage from './pages/LoginPage';
 import TopicsPage from './pages/TopicsPage';
 import QuizPage from './pages/QuizPage';
+import { LanguageSwitch, useI18n } from './i18n';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const navigate = useNavigate();
+  const { t } = useI18n();
 
   const handleSession = (next: Session | null) => {
     saveSession(next);
@@ -36,7 +38,8 @@ export default function App() {
         {session ? (
           <div className="user">
             <span className="user-name">{session.name}</span>
-            <button className="btn-ghost" onClick={logout}>Log out</button>
+            <LanguageSwitch variant="light" />
+            <button className="btn-ghost" onClick={logout}>{t('app.logout')}</button>
           </div>
         ) : null}
       </header>

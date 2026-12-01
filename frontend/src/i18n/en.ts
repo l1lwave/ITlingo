@@ -27,6 +27,24 @@ const en = {
   'login.errors.emailTaken': 'This email is already registered',
   'login.errors.badInput': 'Please check the details you entered',
   'login.errors.network': "Couldn't connect. Please try again",
+
+  'app.logout': 'Log out',
+
+  'topics.heading': 'Choose a topic',
+  'topics.streakLabel': 'Streak: {days} days',
+  'topics.xpLabel': 'Experience: {xp} XP',
+
+  'quiz.loading': 'Loading…',
+  'quiz.closeLesson': 'Close lesson',
+  'quiz.progressLabel': 'Question {current} of {total}',
+  'quiz.check': 'Check answer',
+  'quiz.continue': 'Continue',
+  'quiz.correct': 'Correct!',
+  'quiz.wrong': 'Not quite.',
+  'quiz.xpGained': '+{xp} XP',
+  'quiz.lessonComplete': 'Lesson complete',
+  'quiz.backToTopics': 'Back to topics',
+  'quiz.submitError': 'Could not submit answer',
 } as const;
 
 export type MessageKey = keyof typeof en;
