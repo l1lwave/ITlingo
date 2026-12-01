@@ -84,7 +84,11 @@
   max-width: 430px;
   margin: 0 auto;
   min-height: 100dvh;
+  /* clip, not hidden: overflow: hidden still makes the frame a scroll container, so focus()
+     could scroll it programmatically and the offset would stick (toast off-screen, logo too
+     high). hidden stays as the fallback for browsers without clip support. */
   overflow: hidden;
+  overflow: clip;
   display: flex;
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
@@ -236,6 +240,7 @@
 
 /* Both panels share one grid cell, so switching never changes the layout height. */
 .login-screen .login-panels {
+  position: relative;
   display: grid;
 }
 
@@ -261,6 +266,16 @@
 
 .login-screen .login-email[data-hidden="true"] {
   transform: translateY(28px);
+}
+
+/* A hidden email panel taller than the options (register mode or an error message) must not
+   size the shared grid cell, or the brand row would sit too high in options mode. Taken out of
+   the flow and anchored to the bottom, it can only overlap upwards, never past the frame. */
+.login-screen .login-panels .login-email[data-hidden="true"] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
 }
 
 /* ---------- Buttons ---------- */
@@ -387,6 +402,12 @@
   right: 0;
   width: fit-content;
   margin: 0 auto;
+}
+
+/* While the email panel is hidden (and shifted down by its translateY), the hanging switch link
+   must not add height or overflow below the frame. */
+.login-screen .login-email[data-hidden="true"] .login-switch {
+  display: none;
 }
 
 .login-screen .login-frame.login-email-mode .login-legal {

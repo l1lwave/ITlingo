@@ -31,7 +31,7 @@ export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
     if (invalid) {
       setError(invalid);
       const refs = { name: nameRef, email: emailRef, password: passwordRef };
-      refs[invalid.field].current?.focus();
+      refs[invalid.field].current?.focus({ preventScroll: true });
       return;
     }
 
