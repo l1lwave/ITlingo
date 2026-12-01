@@ -1,22 +1,65 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { api, type Session, type Stats, type Topic } from '../api';
-import { useI18n } from '../i18n';
+import { api, type Session, type Topic, type TopicProgress } from '../api';
+import { useI18n, type Translate } from '../i18n';
+import { Byte, CheckIcon, CodeIcon } from '../components/mascot';
+import './path.css';
 
 type Props = { session: Session };
 
+type NodeState = 'done' | 'started' | 'new';
+
+type PathNode = {
+  slug: string;
+  title: string;
+  state: NodeState;
+  correct: number;
+  total: number;
+};
+
+// Horizontal offsets (px) from the centre line, cycled along the path; all fit a 360 px screen.
+const OFFSETS = [0, 56, 80, 40, -40, -72, -40];
+
+// done: every question answered correctly at least once; started: some but not all; new otherwise.
+function nodeState(correct: number, total: number): NodeState {
+  if (total > 0 && correct === total) return 'done';
+  if (correct > 0 && correct < total) return 'started';
+  return 'new';
+}
+
+// Joins topics (kept in API order) with progress by slug. A topic without progress counts as new.
+function buildPath(topics: Topic[], progress: TopicProgress[]): PathNode[] {
+  const bySlug = new Map(progress.map((item) => [item.slug, item]));
+  return topics.map((topic) => {
+    const item = bySlug.get(topic.slug);
+    const correct = item?.correct ?? 0;
+    const total = item?.total ?? 0;
+    return { slug: topic.slug, title: topic.title, state: nodeState(correct, total), correct, total };
+  });
+}
+
+function nodeLabel(t: Translate, node: PathNode): string {
+  if (node.state === 'done') return t('path.nodeDone', { title: node.title });
+  if (node.state === 'started') {
+    return t('path.nodeStarted', { title: node.title, correct: node.correct, total: node.total });
+  }
+  return t('path.nodeNew', { title: node.title });
+}
+
+// Topic path (mock screen 1): a banner for the current topic, then one round node per topic.
 export default function TopicsPage({ session }: Props) {
   const { lang, t } = useI18n();
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [nodes, setNodes] = useState<PathNode[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  // Topics depend on the language; a stale response for the previous language is ignored.
+  // Topics depend on the language, progress on the session; a stale response is ignored.
   useEffect(() => {
     let cancelled = false;
-    api.topics(lang)
-      .then((next) => {
-        if (!cancelled) setTopics(next);
+    Promise.all([api.topics(lang), api.progress(session.token)])
+      .then(([topics, progress]) => {
+        if (cancelled) return;
+        setNodes(buildPath(topics, progress));
+        setError(null);
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message);
@@ -24,43 +67,75 @@ export default function TopicsPage({ session }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lang]);
+  }, [lang, session.token]);
 
-  useEffect(() => {
-    api.stats(session.token).then(setStats).catch((e: Error) => setError(e.message));
-  }, [session.token]);
+  const currentIndex = nodes.findIndex((node) => node.state !== 'done');
+  const current = currentIndex >= 0 ? nodes[currentIndex] : null;
 
   return (
-    <section>
-      <div className="stats">
-        <div
-          className="stat"
-          role="group"
-          aria-label={t('topics.streakLabel', { days: stats?.streakDays ?? '–' })}
-        >
-          🔥 {stats?.streakDays ?? '–'}
-        </div>
-        <div
-          className="stat"
-          role="group"
-          aria-label={t('topics.xpLabel', { xp: stats?.xp ?? '–' })}
-        >
-          ⭐ {stats?.xp ?? '–'} XP
-        </div>
-      </div>
-      <h1>{t('topics.heading')}</h1>
+    <section className="path-page">
+      <h1 className="sr-only">{t('topics.heading')}</h1>
       {error && <p className="error">{error}</p>}
-      <div className="grid">
-        {topics.map((topic) => (
-          <Link key={topic.slug} to={`/topics/${encodeURIComponent(topic.slug)}`} className="card topic">
-            <div className="topic-text">
-              <h2>{topic.title}</h2>
-              <p>{topic.description}</p>
+      {nodes.length > 0 && (
+        <>
+          {current ? (
+            <Link className="path-banner" to={`/topics/${encodeURIComponent(current.slug)}`}>
+              <span className="path-banner-kicker">
+                {t('path.kicker', { n: currentIndex + 1, correct: current.correct, total: current.total })}
+              </span>
+              <span className="path-banner-title">{current.title}</span>
+            </Link>
+          ) : (
+            <div className="path-banner">
+              <span className="path-banner-kicker">{t('path.allDoneHint')}</span>
+              <span className="path-banner-title">{t('path.allDone')}</span>
             </div>
-            <span className="chevron" aria-hidden="true">›</span>
-          </Link>
-        ))}
-      </div>
+          )}
+          <ol className="path-list">
+            {nodes.map((node, index) => (
+              <PathRow
+                key={node.slug}
+                node={node}
+                offset={OFFSETS[index % OFFSETS.length]}
+                isCurrent={index === currentIndex}
+              />
+            ))}
+          </ol>
+        </>
+      )}
     </section>
+  );
+}
+
+type RowProps = { node: PathNode; offset: number; isCurrent: boolean };
+
+// One row of the zigzag. The node sits in the middle column and is shifted by `left`
+// (relative positioning, no transform); Byte takes the side opposite to the shift.
+function PathRow({ node, offset, isCurrent }: RowProps) {
+  const { t } = useI18n();
+  const byteSide = offset > 0 ? 'left' : 'right';
+  const percent = node.total > 0 ? Math.round((node.correct / node.total) * 100) : 0;
+  const byte = isCurrent && (
+    <Byte mood="wave" size={110} animated className={`path-byte path-byte-${byteSide}`} />
+  );
+
+  return (
+    <li className="path-row">
+      {byteSide === 'left' && byte}
+      <div className="path-cell" style={{ '--offset': `${offset}px` } as CSSProperties}>
+        {isCurrent && <span className="path-bubble" aria-hidden="true">{t('path.start')}</span>}
+        <Link
+          className={`path-node path-node-${node.state}`}
+          to={`/topics/${encodeURIComponent(node.slug)}`}
+          aria-label={nodeLabel(t, node)}
+        >
+          {isCurrent && (
+            <span className="path-ring" style={{ '--pct': `${percent}%` } as CSSProperties} aria-hidden="true" />
+          )}
+          {node.state === 'done' ? <CheckIcon size={34} /> : <CodeIcon size={34} />}
+        </Link>
+      </div>
+      {byteSide === 'right' && byte}
+    </li>
   );
 }

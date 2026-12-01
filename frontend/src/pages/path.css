@@ -1,0 +1,176 @@
+/* Learning path, home screen (mock screen 1, ADR 0004).
+   Layout uses normal flow and grid only. The zigzag shifts a node with relative `left`, and the
+   node ring is absolutely positioned inside its node. Never use transform for layout: index.css
+   removes every transform under reduced motion. The bubble bob and the press effect are decorative. */
+
+.path-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* Current-topic banner (teal 3D card) */
+
+.path-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--teal);
+  color: var(--teal-ink);
+  box-shadow: 0 5px 0 var(--teal-dark);
+  text-decoration: none;
+}
+
+a.path-banner:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--teal-dark);
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.path-banner-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.path-banner-title {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* Path: three columns, the node in the middle; Byte takes a side column */
+
+.path-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.path-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr);
+  align-items: center;
+}
+
+.path-row + .path-row {
+  margin-top: 18px;
+}
+
+.path-cell {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  left: var(--offset, 0px);
+}
+
+.path-byte {
+  align-self: center;
+  justify-self: center;
+}
+
+.path-byte-left {
+  grid-column: 1;
+}
+
+.path-byte-right {
+  grid-column: 3;
+}
+
+/* "START" bubble above the current node */
+
+.path-bubble {
+  position: relative;
+  margin-bottom: 14px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 2px var(--line);
+  animation: path-bob 1.6s ease-in-out infinite;
+}
+
+.path-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  margin-left: -8px;
+  border: 8px solid transparent;
+  border-bottom: 0;
+  border-top-color: var(--line);
+}
+
+@keyframes path-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Round nodes */
+
+.path-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  text-decoration: none;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.path-node:active {
+  transform: translateY(3px);
+}
+
+.path-node-done,
+.path-node-started {
+  background: var(--teal);
+  color: var(--teal-ink);
+  box-shadow: 0 7px 0 var(--teal-dark);
+}
+
+.path-node-new {
+  background: var(--surface-2);
+  color: var(--muted);
+  box-shadow: 0 7px 0 var(--line);
+}
+
+.path-node-done:active,
+.path-node-started:active {
+  box-shadow: 0 4px 0 var(--teal-dark);
+}
+
+.path-node-new:active {
+  box-shadow: 0 4px 0 var(--line);
+}
+
+/* Progress ring around the current node: conic fill by correct / total, masked into a ring */
+
+.path-ring {
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--teal) var(--pct, 0%),
+    var(--line) var(--pct, 0%)
+  );
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(50% - 7px), #000 calc(50% - 6px));
+          mask: radial-gradient(circle closest-side, transparent calc(50% - 7px), #000 calc(50% - 6px));
+  pointer-events: none;
+}
