@@ -7,7 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Public API of the content module. Other modules use this service
- * instead of the content repositories directly.
+ * instead of the content repositories directly. Every text is returned in the requested
+ * {@link Lang}, falling back to English per field (see {@link Lang#pick}).
  */
 @Service
 public class ContentService {
@@ -21,27 +22,27 @@ public class ContentService {
     }
 
     @Transactional(readOnly = true)
-    public List<TopicView> listTopics() {
+    public List<TopicView> listTopics(Lang lang) {
         return topics.findAllByOrderByTitleAsc().stream()
-                .map(t -> new TopicView(t.getSlug(), t.getTitle(), t.getDescription()))
+                .map(t -> new TopicView(t.getSlug(), t.title(lang), t.description(lang)))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public Optional<List<QuestionView>> listQuestions(String slug) {
+    public Optional<List<QuestionView>> listQuestions(String slug, Lang lang) {
         if (topics.findBySlug(slug).isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(questions.findByTopicSlugOrderByIdAsc(slug).stream()
-                .map(q -> new QuestionView(q.getId(), q.getPrompt(), List.copyOf(q.getOptions())))
+                .map(q -> new QuestionView(q.getId(), q.prompt(lang), q.optionTexts(lang)))
                 .toList());
     }
 
     /** Answer key for grading. Contains the correct answer, so it must never be sent to clients. */
     @Transactional(readOnly = true)
-    public Optional<AnswerKey> findAnswerKey(long questionId) {
+    public Optional<AnswerKey> findAnswerKey(long questionId, Lang lang) {
         return questions.findById(questionId)
-                .map(q -> new AnswerKey(q.getCorrectIndex(), q.getExplanation(), q.getOptions().size()));
+                .map(q -> new AnswerKey(q.getCorrectIndex(), q.explanation(lang), q.getOptions().size()));
     }
 
     public record TopicView(String slug, String title, String description) {

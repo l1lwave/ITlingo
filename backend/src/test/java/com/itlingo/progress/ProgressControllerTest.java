@@ -1,0 +1,202 @@
+package com.itlingo.progress;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.itlingo.auth.security.JwtUtil;
+import com.itlingo.auth.security.SecurityConfig;
+import com.itlingo.auth.security.UserDetailsServiceImpl;
+import com.itlingo.content.Lang;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.server.ResponseStatusException;
+
+// Slice test with the real SecurityConfig and JwtAuthFilter. JwtUtil and UserDetailsServiceImpl are mocks,
+// so a "valid" Bearer token is simulated by stubbing them. spring-security-test is not on the classpath,
+// so @WithMockUser is not used.
+@WebMvcTest(ProgressController.class)
+@Import(SecurityConfig.class)
+class ProgressControllerTest {
+
+    private static final String USER = "user-1";
+    private static final String VALID_TOKEN = "valid-token";
+    private static final String VALID_BODY = "{\"questionId\":1,\"selectedIndex\":2}";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private ProgressService progressService;
+
+    @MockBean
+    private JwtUtil jwtUtil;
+
+    @MockBean
+    private UserDetailsServiceImpl userDetailsService;
+
+    /** Makes the mocked JWT chain accept {@link #VALID_TOKEN} as belonging to {@link #USER}. */
+    private void givenValidTokenForUser() {
+        when(jwtUtil.isTokenValid(VALID_TOKEN)).thenReturn(true);
+        when(jwtUtil.extractUserId(VALID_TOKEN)).thenReturn(USER);
+        when(userDetailsService.loadUserByUsername(USER))
+                .thenReturn(User.withUsername(USER).password("unused").roles("USER").build());
+    }
+
+    private static MockHttpServletRequestBuilder postAnswer(String body) {
+        return post("/api/answers").contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private static MockHttpServletRequestBuilder authorized(MockHttpServletRequestBuilder builder) {
+        return builder.header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN);
+    }
+
+    @Test
+    void shouldReturn200WithAnswerResultWhenRequestIsValid() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.submitAnswer(USER, 1L, 2, Lang.EN))
+                .thenReturn(new ProgressService.AnswerResult(true, 2, "Because C.", 10, 10, 1));
+
+        mockMvc.perform(authorized(postAnswer(VALID_BODY)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correct").value(true))
+                .andExpect(jsonPath("$.correctIndex").value(2))
+                .andExpect(jsonPath("$.explanation").value("Because C."))
+                .andExpect(jsonPath("$.xpGained").value(10))
+                .andExpect(jsonPath("$.totalXp").value(10))
+                .andExpect(jsonPath("$.streakDays").value(1));
+    }
+
+    @Test
+    void shouldPassUserIdFromTokenAndRussianLangThroughToServiceWhenLangIsRu() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.submitAnswer(USER, 1L, 2, Lang.RU))
+                .thenReturn(new ProgressService.AnswerResult(true, 2, "Потому что C.", 10, 10, 1));
+
+        mockMvc.perform(authorized(post("/api/answers").param("lang", "ru")
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.explanation").value("Потому что C."));
+        verify(progressService).submitAnswer(USER, 1L, 2, Lang.RU);
+    }
+
+    @Test
+    void shouldPassEnglishLangToServiceWhenLangIsUnknown() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.submitAnswer(USER, 1L, 2, Lang.EN))
+                .thenReturn(new ProgressService.AnswerResult(false, 2, "Because C.", 0, 0, 0));
+
+        mockMvc.perform(authorized(post("/api/answers").param("lang", "xx")
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY)))
+                .andExpect(status().isOk());
+        verify(progressService).submitAnswer(USER, 1L, 2, Lang.EN);
+    }
+
+    // Known debt (CLAUDE.md): unauthenticated requests get 403, not 401. Update this test when that changes.
+    @Test
+    void shouldReturn403WhenAnswerIsPostedWithoutAuthentication() throws Exception {
+        mockMvc.perform(postAnswer(VALID_BODY))
+                .andExpect(status().isForbidden());
+        verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void shouldReturn403WhenBearerTokenIsInvalid() throws Exception {
+        when(jwtUtil.isTokenValid("not-a-real-token")).thenReturn(false);
+
+        mockMvc.perform(postAnswer(VALID_BODY).header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token"))
+                .andExpect(status().isForbidden());
+        verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenQuestionIdIsMissing() throws Exception {
+        givenValidTokenForUser();
+
+        mockMvc.perform(authorized(postAnswer("{\"selectedIndex\":1}")))
+                .andExpect(status().isBadRequest());
+        verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenSelectedIndexIsMissing() throws Exception {
+        givenValidTokenForUser();
+
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":1}")))
+                .andExpect(status().isBadRequest());
+        verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenSelectedIndexIsNegative() throws Exception {
+        givenValidTokenForUser();
+
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":1,\"selectedIndex\":-1}")))
+                .andExpect(status().isBadRequest());
+        verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenBodyIsMalformedJson() throws Exception {
+        givenValidTokenForUser();
+
+        mockMvc.perform(authorized(postAnswer("{not json")))
+                .andExpect(status().isBadRequest());
+        verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenSelectedIndexIsOutOfRange() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.submitAnswer(USER, 1L, 9, Lang.EN))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected option is out of range"));
+
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":1,\"selectedIndex\":9}")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldReturn404WhenQuestionDoesNotExist() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.submitAnswer(USER, 999L, 0, Lang.EN))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Question not found"));
+
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":999,\"selectedIndex\":0}")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturnStatsForAuthenticatedUser() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.getStats(USER)).thenReturn(new ProgressService.StatsView(30, 2));
+
+        mockMvc.perform(authorized(get("/api/me/stats")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.xp").value(30))
+                .andExpect(jsonPath("$.streakDays").value(2));
+    }
+
+    @Test
+    void shouldReturn403WhenStatsAreRequestedWithoutAuthentication() throws Exception {
+        mockMvc.perform(get("/api/me/stats"))
+                .andExpect(status().isForbidden());
+        verify(progressService, never()).getStats(anyString());
+    }
+}

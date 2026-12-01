@@ -14,6 +14,9 @@
     <properties>
         <java.version>17</java.version>
         <jjwt.version>0.12.3</jjwt.version>
+        <!-- Boot 3.2.5 manages Byte Buddy 1.14.13, which supports Java 22 at most; Mockito then cannot
+             mock classes when Maven runs on JDK 23. 1.15.11 officially supports up to Java 24. -->
+        <byte-buddy.version>1.15.11</byte-buddy.version>
     </properties>
 
     <groupId>com.itlingo</groupId>
