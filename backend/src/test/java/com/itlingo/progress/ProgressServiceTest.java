@@ -13,6 +13,9 @@ import com.itlingo.content.ContentService;
 import com.itlingo.content.ContentService.AnswerKey;
 import com.itlingo.content.Lang;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -144,6 +147,61 @@ class ProgressServiceTest {
 
         assertThat(view).isEqualTo(new ProgressService.StatsView(0, 0));
         verify(stats).save(any(UserStats.class));
+    }
+
+    @Test
+    void shouldReturnZeroProgressForEveryTopicWhenUserHasNoAttempts() {
+        when(content.questionIdsByTopic()).thenReturn(topics(Map.entry("java", List.of(1L, 2L)),
+                Map.entry("git", List.of(3L))));
+        when(attempts.findCorrectlyAnsweredQuestionIds(USER)).thenReturn(List.of());
+
+        List<TopicProgressView> result = service.topicProgress(USER);
+
+        assertThat(result).containsExactly(new TopicProgressView("java", 2, 0), new TopicProgressView("git", 1, 0));
+    }
+
+    @Test
+    void shouldCountOnlyCorrectlyAnsweredQuestionsOfTheTopicForPartialProgress() {
+        when(content.questionIdsByTopic()).thenReturn(topics(Map.entry("java", List.of(1L, 2L, 3L))));
+        when(attempts.findCorrectlyAnsweredQuestionIds(USER)).thenReturn(List.of(1L));
+
+        assertThat(service.topicProgress(USER)).containsExactly(new TopicProgressView("java", 3, 1));
+    }
+
+    @Test
+    void shouldReturnFullCorrectCountWhenEveryQuestionOfTopicIsAnsweredCorrectly() {
+        when(content.questionIdsByTopic()).thenReturn(topics(Map.entry("java", List.of(1L, 2L))));
+        when(attempts.findCorrectlyAnsweredQuestionIds(USER)).thenReturn(List.of(2L, 1L));
+
+        assertThat(service.topicProgress(USER)).containsExactly(new TopicProgressView("java", 2, 2));
+    }
+
+    @Test
+    void shouldReturnZeroTotalAndZeroCorrectForTopicWithoutQuestions() {
+        when(content.questionIdsByTopic()).thenReturn(topics(Map.entry("git", List.of())));
+        when(attempts.findCorrectlyAnsweredQuestionIds(USER)).thenReturn(List.of(5L));
+
+        assertThat(service.topicProgress(USER)).containsExactly(new TopicProgressView("git", 0, 0));
+    }
+
+    @Test
+    void shouldNotCountCorrectAnswerToQuestionOfAnotherTopic() {
+        when(content.questionIdsByTopic()).thenReturn(topics(Map.entry("java", List.of(1L, 2L)),
+                Map.entry("git", List.of(3L))));
+        when(attempts.findCorrectlyAnsweredQuestionIds(USER)).thenReturn(List.of(3L));
+
+        assertThat(service.topicProgress(USER)).containsExactly(
+                new TopicProgressView("java", 2, 0),
+                new TopicProgressView("git", 1, 1));
+    }
+
+    @SafeVarargs
+    private static LinkedHashMap<String, List<Long>> topics(Map.Entry<String, List<Long>>... entries) {
+        LinkedHashMap<String, List<Long>> map = new LinkedHashMap<>();
+        for (Map.Entry<String, List<Long>> entry : entries) {
+            map.put(entry.getKey(), entry.getValue());
+        }
+        return map;
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.itlingo.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,7 +11,9 @@ import com.itlingo.content.ContentService.QuestionView;
 import com.itlingo.content.ContentService.TopicView;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -149,6 +152,30 @@ class ContentServiceTest {
         when(questions.findById(99L)).thenReturn(Optional.empty());
 
         assertThat(service.findAnswerKey(99L, Lang.EN)).isEmpty();
+    }
+
+    @Test
+    void shouldMapEachTopicSlugToItsQuestionIdsInTopicOrder() {
+        Topic java = new Topic("java", "Java Basics", "Core concepts");
+        Topic git = new Topic("git", "Git", "Version control");
+        when(topics.findAllByOrderByTitleAsc()).thenReturn(List.of(java, git));
+        when(questions.findByTopicSlugOrderByIdAsc("java"))
+                .thenReturn(List.of(question(7L, java), question(8L, java)));
+        when(questions.findByTopicSlugOrderByIdAsc("git")).thenReturn(List.of());
+
+        LinkedHashMap<String, List<Long>> result = service.questionIdsByTopic();
+
+        assertThat(result).containsExactly(
+                Map.entry("java", List.of(7L, 8L)),
+                Map.entry("git", List.of()));
+    }
+
+    @Test
+    void shouldReturnEmptyMapWhenThereAreNoTopicsForQuestionIds() {
+        when(topics.findAllByOrderByTitleAsc()).thenReturn(List.of());
+
+        assertThat(service.questionIdsByTopic()).isEmpty();
+        verify(questions, never()).findByTopicSlugOrderByIdAsc(anyString());
     }
 
     @Test

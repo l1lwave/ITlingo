@@ -1,5 +1,6 @@
 package com.itlingo.content;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,22 @@ public class ContentService {
         return Optional.of(questions.findByTopicSlugOrderByIdAsc(slug).stream()
                 .map(q -> new QuestionView(q.getId(), q.prompt(lang), q.optionTexts(lang)))
                 .toList());
+    }
+
+    /**
+     * Question ids of every topic, keyed by topic slug. Topics are in the same order as {@link #listTopics};
+     * a topic without questions maps to an empty list.
+     */
+    @Transactional(readOnly = true)
+    public LinkedHashMap<String, List<Long>> questionIdsByTopic() {
+        LinkedHashMap<String, List<Long>> result = new LinkedHashMap<>();
+        for (Topic topic : topics.findAllByOrderByTitleAsc()) {
+            List<Long> ids = questions.findByTopicSlugOrderByIdAsc(topic.getSlug()).stream()
+                    .map(Question::getId)
+                    .toList();
+            result.put(topic.getSlug(), ids);
+        }
+        return result;
     }
 
     /** Answer key for grading. Contains the correct answer, so it must never be sent to clients. */

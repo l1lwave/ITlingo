@@ -5,6 +5,9 @@ import com.itlingo.content.ContentService.AnswerKey;
 import com.itlingo.content.Lang;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +57,22 @@ public class ProgressService {
     public StatsView getStats(String userId) {
         UserStats userStats = loadOrCreate(userId);
         return new StatsView(userStats.getXp(), userStats.getStreakDays());
+    }
+
+    /**
+     * Per-topic progress for every topic, in the order of the topic list. {@code correct} counts the
+     * distinct questions of the topic that the user has answered correctly at least once.
+     */
+    @Transactional(readOnly = true)
+    public List<TopicProgressView> topicProgress(String userId) {
+        Set<Long> correctIds = new HashSet<>(attempts.findCorrectlyAnsweredQuestionIds(userId));
+        return content.questionIdsByTopic().entrySet().stream()
+                .map(topic -> {
+                    List<Long> questionIds = topic.getValue();
+                    int correct = (int) questionIds.stream().filter(correctIds::contains).count();
+                    return new TopicProgressView(topic.getKey(), questionIds.size(), correct);
+                })
+                .toList();
     }
 
     private UserStats loadOrCreate(String userId) {
