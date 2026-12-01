@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+// Inter Variable for the whole app (the login screen uses it too).
+import '@fontsource-variable/inter';
 import { loadSession, saveSession, type Session } from './api';
 import LoginPage from './pages/LoginPage';
 import TopicsPage from './pages/TopicsPage';
 import QuizPage from './pages/QuizPage';
-import { LanguageSwitch, useI18n } from './i18n';
+import ProfilePage from './pages/ProfilePage';
+import { AppLayout, StatsProvider } from './components/nav';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const navigate = useNavigate();
-  const { t } = useI18n();
 
   const handleSession = (next: Session | null) => {
     saveSession(next);
@@ -21,7 +23,7 @@ export default function App() {
     navigate('/login');
   };
 
-  // Signed out: only the full-screen login route, without the top bar and the <main> wrapper.
+  // Signed out: only the full-screen login route.
   if (!session) {
     return (
       <Routes>
@@ -31,35 +33,25 @@ export default function App() {
     );
   }
 
+  // Signed in: stats are shared by every screen; keyed by token so a new session starts fresh.
   return (
-    <div className="app">
-      <header className="topbar">
-        <Link to="/" className="brand">ITlingo</Link>
-        {session ? (
-          <div className="user">
-            <span className="user-name">{session.name}</span>
-            <LanguageSwitch variant="light" />
-            <button className="btn-ghost" onClick={logout}>{t('app.logout')}</button>
-          </div>
-        ) : null}
-      </header>
-
-      <main>
-        <Routes>
-          <Route
-            path="/login"
-            element={session ? <Navigate to="/" replace /> : <LoginPage onLogin={handleSession} />}
-          />
-          <Route
-            path="/"
-            element={session ? <TopicsPage session={session} /> : <Navigate to="/login" replace />}
-          />
-          <Route
-            path="/topics/:slug"
-            element={session ? <QuizPage session={session} /> : <Navigate to="/login" replace />}
-          />
-        </Routes>
-      </main>
-    </div>
+    <StatsProvider key={session.token} token={session.token}>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<TopicsPage session={session} />} />
+          <Route path="/profile" element={<ProfilePage session={session} onLogout={logout} />} />
+        </Route>
+        {/* The lesson is full screen: no stats row, no tab bar. */}
+        <Route
+          path="/topics/:slug"
+          element={
+            <main>
+              <QuizPage session={session} />
+            </main>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </StatsProvider>
   );
 }
