@@ -43,29 +43,39 @@ export default function QuizPage({ session }: Props) {
 
   if (done) {
     return (
-      <section className="card narrow">
+      <section className="card narrow lesson-done">
+        <div className="lesson-done-icon" aria-hidden="true">🎉</div>
         <h1>Lesson complete</h1>
-        <Link to="/">Back to topics</Link>
+        <Link to="/" className="btn-link">Back to topics</Link>
       </section>
     );
   }
 
   return (
-    <section className="card narrow">
-      <p className="progress">Question {index + 1} of {questions.length}</p>
-      <h2>{current.prompt}</h2>
+    <section className="quiz">
+      <div className="quiz-header">
+        <Link to="/" className="quiz-close" aria-label="Close lesson">✕</Link>
+        <progress
+          className="quiz-progress"
+          max={questions.length}
+          value={index + (result ? 1 : 0)}
+          aria-label={`Question ${index + 1} of ${questions.length}`}
+        />
+      </div>
+      <h2 className="quiz-prompt">{current.prompt}</h2>
       <ul className="options">
         {current.options.map((opt, i) => {
           const cls = [
             selected === i ? 'selected' : '',
             result && i === result.correctIndex ? 'correct' : '',
             result && selected === i && !result.correct ? 'wrong' : '',
-          ].join(' ');
+          ].filter(Boolean).join(' ');
           return (
             <li key={i}>
               <button
                 className={cls}
                 disabled={!!result}
+                aria-pressed={selected === i}
                 onClick={() => setSelected(i)}
               >
                 {opt}
@@ -75,18 +85,22 @@ export default function QuizPage({ session }: Props) {
         })}
       </ul>
 
-      {result ? (
-        <div className="feedback">
-          <p className={result.correct ? 'ok' : 'error'}>
-            {result.correct ? 'Correct!' : 'Not quite.'}
-            {result.xpGained > 0 && ` +${result.xpGained} XP`}
-          </p>
-          <p>{result.explanation}</p>
-          <button onClick={next}>Continue</button>
+      <div className={`action-bar${result ? (result.correct ? ' is-correct' : ' is-wrong') : ''}`}>
+        <div className="action-bar-inner">
+          {result ? (
+            <>
+              <p className="feedback-title">
+                {result.correct ? 'Correct!' : 'Not quite.'}
+                {result.xpGained > 0 && ` +${result.xpGained} XP`}
+              </p>
+              <p className="feedback-text">{result.explanation}</p>
+              <button className={result.correct ? '' : 'btn-danger'} onClick={next}>Continue</button>
+            </>
+          ) : (
+            <button onClick={submit} disabled={selected === null}>Check answer</button>
+          )}
         </div>
-      ) : (
-        <button onClick={submit} disabled={selected === null}>Check answer</button>
-      )}
+      </div>
     </section>
   );
 }

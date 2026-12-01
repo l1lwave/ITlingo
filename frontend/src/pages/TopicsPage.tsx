@@ -17,10 +17,10 @@ export default function TopicsPage({ session }: Props) {
   return (
     <section>
       <div className="stats">
-        <div className="stat" aria-label={`Streak: ${stats?.streakDays ?? '–'} days`}>
+        <div className="stat" role="group" aria-label={`Streak: ${stats?.streakDays ?? '–'} days`}>
           🔥 {stats?.streakDays ?? '–'}
         </div>
-        <div className="stat" aria-label={`Experience: ${stats?.xp ?? '–'} XP`}>
+        <div className="stat" role="group" aria-label={`Experience: ${stats?.xp ?? '–'} XP`}>
           ⭐ {stats?.xp ?? '–'} XP
         </div>
       </div>
