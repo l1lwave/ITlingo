@@ -18,6 +18,8 @@ export type AnswerResult = {
   streakDays: number;
 };
 export type Stats = { xp: number; streakDays: number };
+// Per-topic progress, in the order of GET /api/topics: correct = questions answered correctly at least once.
+export type TopicProgress = { slug: string; total: number; correct: number };
 
 const SESSION_KEY = 'itlingo.session';
 
@@ -79,4 +81,5 @@ export const api = {
       token,
     ),
   stats: (token: string) => request<Stats>('/api/me/stats', {}, token),
+  progress: (token: string) => request<TopicProgress[]>('/api/me/progress', {}, token),
 };

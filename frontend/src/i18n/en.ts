@@ -1,6 +1,10 @@
 // Source dictionary. Every UI string lives here first; ru.ts must provide the same keys.
 // Keys are flat and namespaced by screen: '<screen>.<name>' or '<screen>.<group>.<name>'.
 // Placeholders use {name} and are filled by t(key, { name: value }).
+// Plural messages are objects { one, other } here and { one, few, many } in ru.ts; the form is
+// chosen by the {n} param (see plural.ts): t('streak.title', { n: 5 }).
+import type { EnPlural, PluralForms, RuPlural } from './plural';
+
 const en = {
   'language.switchLabel': 'Interface language',
 
@@ -45,9 +49,52 @@ const en = {
   'quiz.lessonComplete': 'Lesson complete',
   'quiz.backToTopics': 'Back to topics',
   'quiz.submitError': 'Could not submit answer',
-} as const;
+  'quiz.question': 'Question',
+  'quiz.combo': 'Correct in a row: {n}',
+  'quiz.correctAnswer': 'Correct answer: {answer}',
+  'quiz.gotIt': 'Got it',
+
+  'nav.label': 'Navigation',
+  'nav.path': 'Path',
+  'nav.profile': 'Profile',
+
+  'mascot.label': 'Byte, the ITlingo mascot',
+
+  'path.kicker': 'Topic {n} · {correct} of {total}',
+  'path.start': 'Start',
+  'path.allDone': 'All topics done!',
+  'path.allDoneHint': 'Review topics to keep your streak.',
+  'path.nodeDone': '{title}: done',
+  'path.nodeStarted': '{title}: {correct} of {total}',
+  'path.nodeNew': '{title}: not started',
+
+  'profile.title': 'Profile',
+  'profile.streak': 'Streak',
+  'profile.xp': 'Experience',
+  'profile.language': 'Language',
+
+  'complete.title': 'Lesson complete!',
+  'complete.subtitle': 'You finished “{topic}”.',
+  'complete.xp': 'Total XP',
+  'complete.accuracy': 'Accuracy',
+  'complete.time': 'Time',
+  'complete.continue': 'Continue',
+
+  'streak.title': { one: '{n} day streak!', other: '{n} day streak!' },
+  'streak.hint': 'Come back tomorrow to keep your streak.',
+  'streak.continue': 'Continue',
+} as const satisfies Record<string, string | EnPlural>;
 
 export type MessageKey = keyof typeof en;
 export type EnglishMessages = typeof en;
+
+// Shape every other dictionary must have: the same keys, strings where English has strings,
+// Russian plural forms where English has plural forms.
+export type RussianMessages = {
+  [K in MessageKey]: EnglishMessages[K] extends string ? string : RuPlural;
+};
+
+// Any dictionary entry, as seen by translate().
+export type DictionaryEntry = string | PluralForms;
 
 export default en;

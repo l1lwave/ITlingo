@@ -1,8 +1,9 @@
-import type { MessageKey } from './en';
+import type { RussianMessages } from './en';
 
-// Russian dictionary. The Record type makes a missing or misspelled key a compile error.
+// Russian dictionary. The RussianMessages type makes a missing or misspelled key a compile error
+// and requires { one, few, many } where en.ts has a plural message.
 // Keep the same {placeholders} as in en.ts.
-const ru: Record<MessageKey, string> = {
+const ru: RussianMessages = {
   'language.switchLabel': 'Язык интерфейса',
 
   'login.continueApple': 'Продолжить с Apple',
@@ -46,6 +47,40 @@ const ru: Record<MessageKey, string> = {
   'quiz.lessonComplete': 'Урок пройден',
   'quiz.backToTopics': 'К темам',
   'quiz.submitError': 'Не удалось отправить ответ',
+  'quiz.question': 'Вопрос',
+  'quiz.combo': 'Правильно подряд: {n}',
+  'quiz.correctAnswer': 'Правильный ответ: {answer}',
+  'quiz.gotIt': 'Понятно',
+
+  'nav.label': 'Навигация',
+  'nav.path': 'Путь',
+  'nav.profile': 'Профиль',
+
+  'mascot.label': 'Байт, маскот ITlingo',
+
+  'path.kicker': 'Тема {n} · {correct} из {total}',
+  'path.start': 'Начать',
+  'path.allDone': 'Все темы пройдены!',
+  'path.allDoneHint': 'Повторяйте темы, чтобы держать серию.',
+  'path.nodeDone': '{title}: пройдена',
+  'path.nodeStarted': '{title}: {correct} из {total}',
+  'path.nodeNew': '{title}: не начата',
+
+  'profile.title': 'Профиль',
+  'profile.streak': 'Серия',
+  'profile.xp': 'Опыт',
+  'profile.language': 'Язык',
+
+  'complete.title': 'Урок пройден!',
+  'complete.subtitle': 'Тема «{topic}» пройдена.',
+  'complete.xp': 'Всего XP',
+  'complete.accuracy': 'Точность',
+  'complete.time': 'Время',
+  'complete.continue': 'Продолжить',
+
+  'streak.title': { one: '{n} день подряд!', few: '{n} дня подряд!', many: '{n} дней подряд!' },
+  'streak.hint': 'Заходите завтра, чтобы не потерять серию.',
+  'streak.continue': 'Продолжить',
 };
 
 export default ru;

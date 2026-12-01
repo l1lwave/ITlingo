@@ -1,0 +1,107 @@
+/* Signed-in shell: stats row on top, page, tab bar fixed at the bottom (mock screen 1).
+   No transforms are used for layout: index.css removes them under reduced motion. */
+
+.shell {
+  --bottom-nav-h: 70px; /* 10 + 48 + 10 padding + 2 border, without the safe area */
+
+  min-height: 100dvh;
+}
+
+/* Stats row */
+
+.top-stats {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding-top: env(safe-area-inset-top);
+  background: var(--bg);
+}
+
+.top-stats-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 560px;
+  min-height: 52px;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem;
+}
+
+.stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-chip-streak {
+  color: var(--orange);
+}
+
+.stat-chip-xp {
+  color: var(--gold);
+}
+
+/* Page area: leaves room for the fixed tab bar */
+
+main.shell-main {
+  padding-bottom: calc(var(--bottom-nav-h) + 1rem + env(safe-area-inset-bottom));
+}
+
+/* Tab bar */
+
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 10px 24px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 2px solid var(--line);
+}
+
+.bottom-nav-list {
+  display: flex;
+  justify-content: space-around;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.bottom-nav-link {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 48px;
+  border-radius: 14px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.bottom-nav-link[aria-current='page'] {
+  color: var(--blue);
+  background: rgba(47, 179, 255, 0.12);
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+
+@media (hover: hover) {
+  .bottom-nav-link:not([aria-current='page']):hover {
+    color: var(--text);
+    background: var(--surface);
+  }
+}
+
+@media (min-width: 640px) {
+  .top-stats-inner {
+    max-width: 720px;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}

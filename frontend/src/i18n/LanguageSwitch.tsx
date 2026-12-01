@@ -3,7 +3,7 @@ import { LANGS, type Lang } from './translate';
 import './languageSwitch.css';
 
 type Props = {
-  // dark: on the aurora login screen; light: in the white top bar.
+  // dark: on dark backgrounds (login screen, profile); light: on light backgrounds (currently unused).
   variant: 'dark' | 'light';
   className?: string;
 };
