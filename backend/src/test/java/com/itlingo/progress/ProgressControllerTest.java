@@ -16,6 +16,7 @@ import com.itlingo.auth.security.JwtUtil;
 import com.itlingo.auth.security.SecurityConfig;
 import com.itlingo.auth.security.UserDetailsServiceImpl;
 import com.itlingo.content.Lang;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -198,5 +199,31 @@ class ProgressControllerTest {
         mockMvc.perform(get("/api/me/stats"))
                 .andExpect(status().isForbidden());
         verify(progressService, never()).getStats(anyString());
+    }
+
+    @Test
+    void shouldReturnPerTopicProgressForAuthenticatedUser() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.topicProgress(USER)).thenReturn(List.of(
+                new TopicProgressView("git", 3, 1),
+                new TopicProgressView("java", 2, 2)));
+
+        mockMvc.perform(authorized(get("/api/me/progress")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].slug").value("git"))
+                .andExpect(jsonPath("$[0].total").value(3))
+                .andExpect(jsonPath("$[0].correct").value(1))
+                .andExpect(jsonPath("$[1].slug").value("java"))
+                .andExpect(jsonPath("$[1].total").value(2))
+                .andExpect(jsonPath("$[1].correct").value(2));
+    }
+
+    // Known debt (CLAUDE.md): unauthenticated requests get 403, not 401. Update this test when that changes.
+    @Test
+    void shouldReturn403WhenProgressIsRequestedWithoutAuthentication() throws Exception {
+        mockMvc.perform(get("/api/me/progress"))
+                .andExpect(status().isForbidden());
+        verify(progressService, never()).topicProgress(anyString());
     }
 }

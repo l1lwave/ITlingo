@@ -4,6 +4,7 @@ import com.itlingo.content.Lang;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,6 +36,11 @@ public class ProgressController {
     @GetMapping("/me/stats")
     public ProgressService.StatsView stats(Authentication authentication) {
         return progressService.getStats(authentication.getName());
+    }
+
+    @GetMapping("/me/progress")
+    public List<TopicProgressView> progress(Authentication authentication) {
+        return progressService.topicProgress(authentication.getName());
     }
 
     // Integer (not int) so a missing selectedIndex is rejected with 400 instead of defaulting to 0.
