@@ -28,6 +28,24 @@ const ru: Record<MessageKey, string> = {
   'login.errors.emailTaken': 'Эта почта уже зарегистрирована',
   'login.errors.badInput': 'Проверьте введённые данные',
   'login.errors.network': 'Не удалось подключиться. Попробуйте ещё раз',
+
+  'app.logout': 'Выйти',
+
+  'topics.heading': 'Выберите тему',
+  'topics.streakLabel': 'Серия: {days} дн.',
+  'topics.xpLabel': 'Опыт: {xp} XP',
+
+  'quiz.loading': 'Загрузка…',
+  'quiz.closeLesson': 'Закрыть урок',
+  'quiz.progressLabel': 'Вопрос {current} из {total}',
+  'quiz.check': 'Проверить',
+  'quiz.continue': 'Продолжить',
+  'quiz.correct': 'Верно!',
+  'quiz.wrong': 'Не совсем.',
+  'quiz.xpGained': '+{xp} XP',
+  'quiz.lessonComplete': 'Урок пройден',
+  'quiz.backToTopics': 'К темам',
+  'quiz.submitError': 'Не удалось отправить ответ',
 };
 
 export default ru;
