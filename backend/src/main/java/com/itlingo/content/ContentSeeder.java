@@ -5,6 +5,7 @@ import com.itlingo.content.StarterContent.StarterTopic;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +28,9 @@ public class ContentSeeder implements CommandLineRunner {
     private final QuestionRepository questions;
     private final List<StarterTopic> starterTopics;
 
+    // @Autowired is required: with two constructors Spring cannot choose one on its own and would
+    // fall back to a (missing) no-arg constructor. Covered by ContentSeederContextTest.
+    @Autowired
     public ContentSeeder(TopicRepository topics, QuestionRepository questions) {
         this(topics, questions, StarterContent.TOPICS);
     }
