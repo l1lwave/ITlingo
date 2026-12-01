@@ -8,6 +8,8 @@ type Props = {
   // Text of the correct option, shown in the wrong-answer panel.
   correctText: string;
   canCheck: boolean;
+  // True while the answer request is in flight: the check button is locked.
+  submitting: boolean;
   onCheck: () => void;
   onContinue: () => void;
   // Focus moves here after checking (set by QuizPage).
@@ -16,7 +18,15 @@ type Props = {
 
 // Bottom area of the quiz: the check button, then the green or red result panel.
 // The panel is always rendered and announced politely when its content changes.
-export default function QuizResultPanel({ result, correctText, canCheck, onCheck, onContinue, buttonRef }: Props) {
+export default function QuizResultPanel({
+  result,
+  correctText,
+  canCheck,
+  submitting,
+  onCheck,
+  onContinue,
+  buttonRef,
+}: Props) {
   const { t } = useI18n();
 
   return (
@@ -48,7 +58,13 @@ export default function QuizResultPanel({ result, correctText, canCheck, onCheck
         )}
       </div>
       {!result && (
-        <button type="button" className="btn btn-teal" disabled={!canCheck} onClick={onCheck}>
+        <button
+          type="button"
+          className="btn btn-teal"
+          disabled={!canCheck || submitting}
+          aria-busy={submitting}
+          onClick={onCheck}
+        >
           {t('quiz.check')}
         </button>
       )}
