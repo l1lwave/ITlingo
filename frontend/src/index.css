@@ -141,6 +141,7 @@ h1 {
 .topic-text {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .topic-text h2 {
@@ -292,6 +293,8 @@ button.btn-ghost:active:not(:disabled) {
   min-height: 56px;
   text-align: left;
   font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
   background: var(--surface);
   color: var(--text);
   border: 2px solid var(--border);
@@ -317,6 +320,161 @@ button.btn-ghost:active:not(:disabled) {
   background: var(--red-bg);
 }
 
+/* Quiz: header with close link and progress bar, prompt, fixed action bar */
+
+.quiz {
+  padding-bottom: calc(9rem + 30vh + env(safe-area-inset-bottom)); /* clears the tallest fixed action bar */
+}
+
+.quiz-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.quiz-close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  font-size: 1.5rem;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 12px;
+}
+
+.quiz-progress {
+  flex: 1;
+  min-width: 0;
+  height: 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.quiz-progress::-webkit-progress-bar {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.quiz-progress::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 999px;
+  transition: width 200ms ease;
+}
+
+.quiz-progress::-moz-progress-bar {
+  background: var(--green);
+  border-radius: 999px;
+}
+
+.quiz-prompt {
+  font-size: 1.35rem;
+  line-height: 1.35;
+  margin: 0 0 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: var(--surface);
+  border-top: 2px solid var(--border);
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.action-bar.is-correct {
+  background: var(--green-bg);
+  border-top-color: var(--green);
+}
+
+.action-bar.is-wrong {
+  background: var(--red-bg);
+  border-top-color: var(--red);
+}
+
+.action-bar-inner {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.feedback-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.action-bar.is-correct .feedback-title {
+  color: var(--green-dark);
+}
+
+.action-bar.is-wrong .feedback-title {
+  color: var(--red-dark);
+}
+
+.feedback-text {
+  margin: 0 0 0.875rem;
+  color: var(--text);
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+button.btn-danger {
+  background: var(--red);
+  box-shadow: 0 4px 0 var(--red-dark);
+}
+
+button.btn-danger:active:not(:disabled) {
+  box-shadow: 0 2px 0 var(--red-dark);
+}
+
+/* Lesson complete */
+
+.lesson-done {
+  text-align: center;
+  margin-top: 2rem;
+}
+
+.lesson-done-icon {
+  font-size: 3rem;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+/* Link styled as the primary button */
+
+.btn-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: var(--green);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 0 var(--green-dark);
+  margin-top: 1rem;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.btn-link:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--green-dark);
+}
+
 /* Status text */
 
 .error {
@@ -326,14 +484,6 @@ button.btn-ghost:active:not(:disabled) {
 .ok {
   color: var(--green-dark);
   font-weight: 700;
-}
-
-.progress {
-  color: var(--muted);
-}
-
-.feedback {
-  margin-top: 1rem;
 }
 
 /* Reduced motion: no transforms or transitions */
