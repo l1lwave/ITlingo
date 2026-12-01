@@ -1,0 +1,37 @@
+import type { ReactNode, RefObject } from 'react';
+import { AppleIcon, GoogleIcon, MailIcon } from './LoginIcons';
+import type { LoginMethod } from './loginStorage';
+
+type Props = {
+  hidden: boolean;
+  lastMethod: LoginMethod | null;
+  emailButtonRef: RefObject<HTMLButtonElement | null>;
+  onProvider: (provider: 'apple' | 'google') => void;
+  onEmail: () => void;
+};
+
+// The three sign-in choices. The "Последний вход" badge marks the method used last time.
+export default function LoginOptions({ hidden, lastMethod, emailButtonRef, onProvider, onEmail }: Props) {
+  const badge = (method: LoginMethod): ReactNode =>
+    lastMethod === method ? <span className="login-badge">Последний вход</span> : null;
+
+  return (
+    <div className="login-panel login-options" data-hidden={hidden ? 'true' : 'false'} aria-hidden={hidden}>
+      <button className="login-btn login-btn-light" type="button" onClick={() => onProvider('apple')}>
+        <AppleIcon className="login-btn-icon" />
+        Продолжить с Apple
+        {badge('apple')}
+      </button>
+      <button className="login-btn login-btn-light" type="button" onClick={() => onProvider('google')}>
+        <GoogleIcon className="login-btn-icon" />
+        Продолжить с Google
+        {badge('google')}
+      </button>
+      <button ref={emailButtonRef} className="login-btn login-btn-dark" type="button" onClick={onEmail}>
+        <MailIcon className="login-btn-icon" />
+        Продолжить с почтой
+        {badge('email')}
+      </button>
+    </div>
+  );
+}

@@ -1,83 +1,127 @@
-import { useState, type FormEvent } from 'react';
-import { api, type Session } from '../api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import '@fontsource-variable/inter';
+import '../components/login/login.css';
+import type { Session } from '../api';
+import AuroraBackground from '../components/login/AuroraBackground';
+import EmailForm from '../components/login/EmailForm';
+import LoginOptions from '../components/login/LoginOptions';
+import { ItlingoLogo } from '../components/login/LoginIcons';
+import { readLastLoginMethod } from '../components/login/loginStorage';
+import { useThemeColor } from '../components/login/useThemeColor';
 
 type Props = { onLogin: (session: Session) => void };
 
-export default function LoginPage({ onLogin }: Props) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+const TOAST_MS = 2200;
+// Matches the panel slide-in in login.css, so focus lands after the email panel is in place.
+const SLIDE_IN_MS = 320;
+const PROVIDER_TOASTS = {
+  apple: 'Вход через Apple скоро будет доступен',
+  google: 'Вход через Google скоро будет доступен',
+} as const;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const session =
-        mode === 'login'
-          ? await api.login(email, password)
-          : await api.register(email, displayName, password);
-      onLogin(session);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
-    } finally {
-      setBusy(false);
-    }
+export default function LoginPage({ onLogin }: Props) {
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [toast, setToast] = useState({ text: '', visible: false });
+  const [lastMethod] = useState(readLastLoginMethod);
+  const emailButtonRef = useRef<HTMLButtonElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  // Where focus goes after the next panel switch has been rendered.
+  const pendingFocus = useRef<'email-input' | 'email-button' | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
+  const focusTimer = useRef<number | undefined>(undefined);
+
+  useThemeColor('#05070d');
+
+  const showToast = (text: string) => {
+    setToast({ text, visible: true });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast({ text, visible: false }), TOAST_MS);
   };
 
+  const openEmail = () => {
+    pendingFocus.current = 'email-input';
+    setEmailOpen(true);
+  };
+
+  const closeEmail = useCallback(() => {
+    pendingFocus.current = 'email-button';
+    setEmailOpen(false);
+  }, []);
+
+  // Focus moves only after the panel visibility has been committed to the DOM;
+  // a hidden (visibility: hidden) element cannot take focus.
+  useEffect(() => {
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    window.clearTimeout(focusTimer.current);
+    if (target === 'email-button') {
+      emailButtonRef.current?.focus({ preventScroll: true });
+    } else if (target === 'email-input') {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      focusTimer.current = window.setTimeout(
+        () => emailInputRef.current?.focus({ preventScroll: true }),
+        reduceMotion ? 0 : SLIDE_IN_MS,
+      );
+    }
+  }, [emailOpen]);
+
+  useEffect(() => {
+    if (!emailOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeEmail();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [emailOpen, closeEmail]);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(toastTimer.current);
+      window.clearTimeout(focusTimer.current);
+    },
+    [],
+  );
+
   return (
-    <section className="card narrow">
-      <h1>{mode === 'login' ? 'Log in' : 'Create account'}</h1>
-      <form onSubmit={submit} className="form">
-        {mode === 'register' && (
-          <label>
-            Display name
-            <input
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              required
-              maxLength={100}
-              autoComplete="nickname"
+    <div className="login-screen">
+      <div className={emailOpen ? 'login-frame login-email-mode' : 'login-frame'}>
+        <AuroraBackground />
+
+        <div className={toast.visible ? 'login-toast login-show' : 'login-toast'} role="status" aria-live="polite">
+          {toast.text}
+        </div>
+
+        <section className="login-bottom">
+          <div className="login-brand">
+            <ItlingoLogo />
+            <h1 className="login-app-name">ITlingo</h1>
+            <button
+              className="login-back login-text-btn"
+              type="button"
+              tabIndex={emailOpen ? 0 : -1}
+              aria-hidden={!emailOpen}
+              onClick={closeEmail}
+            >
+              Назад
+            </button>
+          </div>
+
+          <div className="login-panels">
+            <LoginOptions
+              hidden={emailOpen}
+              lastMethod={lastMethod}
+              emailButtonRef={emailButtonRef}
+              onProvider={(provider) => showToast(PROVIDER_TOASTS[provider])}
+              onEmail={openEmail}
             />
-          </label>
-        )}
-        <label>
-          Email
-          <input
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            required
-            minLength={8}
-          />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={busy}>
-          {mode === 'login' ? 'Log in' : 'Sign up'}
-        </button>
-      </form>
-      <button
-        className="link"
-        onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
-      >
-        {mode === 'login' ? 'No account yet? Sign up' : 'Already have an account? Log in'}
-      </button>
-    </section>
+            <EmailForm hidden={!emailOpen} emailRef={emailInputRef} onLogin={onLogin} />
+          </div>
+
+          <p className="login-legal">
+            <a href="#">Политика конфиденциальности</a> · <a href="#">Условия использования</a>
+          </p>
+        </section>
+      </div>
+    </div>
   );
 }
