@@ -323,7 +323,7 @@ button.btn-ghost:active:not(:disabled) {
 /* Quiz: header with close link and progress bar, prompt, fixed action bar */
 
 .quiz {
-  padding-bottom: 16rem; /* keeps the last option above the fixed action bar */
+  padding-bottom: calc(9rem + 30vh + env(safe-area-inset-bottom)); /* clears the tallest fixed action bar */
 }
 
 .quiz-header {
