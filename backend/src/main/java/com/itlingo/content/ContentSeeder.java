@@ -1,67 +1,113 @@
 package com.itlingo.content;
 
+import com.itlingo.content.StarterContent.StarterQuestion;
+import com.itlingo.content.StarterContent.StarterTopic;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Loads the starter topics and questions once, when the database is empty. Questions are original. */
+/**
+ * Loads the starter content on startup.
+ * <ul>
+ *   <li>Empty database: inserts all starter topics and questions in English and Russian.</li>
+ *   <li>Otherwise: fills Russian fields that are still null on the known starter topics (by slug) and
+ *       questions (by topic slug + exact English prompt). Idempotent: English text, other data and
+ *       questions added later are never changed, nothing is deleted.</li>
+ * </ul>
+ */
 @Component
 public class ContentSeeder implements CommandLineRunner {
 
+    private static final Logger log = LoggerFactory.getLogger(ContentSeeder.class);
+
     private final TopicRepository topics;
     private final QuestionRepository questions;
+    private final List<StarterTopic> starterTopics;
 
     public ContentSeeder(TopicRepository topics, QuestionRepository questions) {
+        this(topics, questions, StarterContent.TOPICS);
+    }
+
+    /** Lets tests supply their own starter data. */
+    ContentSeeder(TopicRepository topics, QuestionRepository questions, List<StarterTopic> starterTopics) {
         this.topics = topics;
         this.questions = questions;
+        this.starterTopics = starterTopics;
     }
 
     @Override
     @Transactional
     public void run(String... args) {
-        if (topics.count() > 0) {
-            return;
+        if (topics.count() == 0) {
+            int inserted = insertAll();
+            log.info("Content seeder: inserted {} starter topics and questions (English and Russian)", inserted);
+        } else {
+            int filled = fillMissingRussian();
+            log.info("Content seeder: filled {} missing Russian fields in starter content", filled);
         }
+    }
 
-        Topic java = topics.save(new Topic("java", "Java Basics",
-                "Core Java concepts often asked in junior interviews."));
-        Topic sql = topics.save(new Topic("sql", "SQL", "Queries, joins and aggregation."));
-        Topic networking = topics.save(new Topic("networking", "Networking", "HTTP, DNS and TCP fundamentals."));
-        Topic git = topics.save(new Topic("git", "Git", "Everyday version control questions."));
+    /** @return the number of topics and questions inserted */
+    int insertAll() {
+        int inserted = 0;
+        for (StarterTopic st : starterTopics) {
+            Topic topic = topics.save(new Topic(st.slug(), st.title(), st.description(),
+                    st.titleRu(), st.descriptionRu()));
+            inserted++;
+            for (StarterQuestion sq : st.questions()) {
+                List<QuestionOption> options = sq.options().stream()
+                        .map(o -> new QuestionOption(o.text(), o.textRu()))
+                        .toList();
+                questions.save(new Question(topic, sq.prompt(), sq.promptRu(), sq.correctIndex(),
+                        sq.explanation(), sq.explanationRu(), options));
+                inserted++;
+            }
+        }
+        return inserted;
+    }
 
-        questions.save(new Question(java,
-                "Which keyword prevents a class from being subclassed?", 2,
-                "A class marked final cannot be extended. abstract requires subclasses; static is unrelated to inheritance.",
-                List.of("static", "abstract", "final", "private")));
-        questions.save(new Question(java,
-                "What does the HashMap class guarantee about key uniqueness?", 1,
-                "A HashMap stores at most one value per key: putting an existing key replaces its value.",
-                List.of("Keys may repeat and values are unique", "Each key maps to at most one value",
-                        "Keys are kept in sorted order", "Duplicate values are rejected")));
+    /**
+     * Fills null Russian fields of existing starter content. Changes are flushed by the surrounding
+     * transaction (managed entities are dirty-checked); save() is called for clarity and for mocks.
+     *
+     * @return the number of Russian fields filled (0 when run again)
+     */
+    int fillMissingRussian() {
+        int filled = 0;
+        for (StarterTopic st : starterTopics) {
+            Topic topic = topics.findBySlug(st.slug()).orElse(null);
+            if (topic == null) {
+                continue;
+            }
+            int topicFilled = topic.fillMissingRussian(st.titleRu(), st.descriptionRu());
+            if (topicFilled > 0) {
+                topics.save(topic);
+                filled += topicFilled;
+            }
 
-        questions.save(new Question(sql,
-                "Which clause filters rows after GROUP BY has been applied?", 3,
-                "HAVING filters groups after aggregation. WHERE filters individual rows before grouping.",
-                List.of("WHERE", "ORDER BY", "SELECT", "HAVING")));
-        questions.save(new Question(sql,
-                "Which join returns only rows that have matches in both tables?", 0,
-                "An INNER JOIN keeps only matching rows. LEFT JOIN keeps all rows from the left table.",
-                List.of("INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL OUTER JOIN")));
-
-        questions.save(new Question(networking,
-                "What does DNS do?", 2,
-                "DNS translates human-readable domain names into IP addresses.",
-                List.of("Encrypts web traffic", "Assigns IP addresses to devices",
-                        "Translates domain names into IP addresses", "Routes packets between networks")));
-        questions.save(new Question(networking,
-                "Which HTTP status code means the resource was created?", 1,
-                "201 Created is returned after a successful POST that creates a resource. 200 means OK in general.",
-                List.of("200", "201", "204", "301")));
-
-        questions.save(new Question(git,
-                "Which command creates a new branch and switches to it?", 0,
-                "git switch -c <name> (or git checkout -b <name>) creates and checks out a new branch.",
-                List.of("git switch -c feature", "git branch --delete feature", "git merge feature", "git clone feature")));
+            List<Question> existing = questions.findByTopicSlugOrderByIdAsc(st.slug());
+            for (StarterQuestion sq : st.questions()) {
+                for (Question question : existing) {
+                    if (!question.getPrompt().equals(sq.prompt())) {
+                        continue;
+                    }
+                    if (question.getOptions().size() != sq.options().size()) {
+                        log.warn("Content seeder: skipped question {} because its option count differs "
+                                + "from the starter data", question.getId());
+                        continue;
+                    }
+                    int questionFilled = question.fillMissingRussian(sq.promptRu(), sq.explanationRu(),
+                            sq.optionTextsRu());
+                    if (questionFilled > 0) {
+                        questions.save(question);
+                        filled += questionFilled;
+                    }
+                }
+            }
+        }
+        return filled;
     }
 }

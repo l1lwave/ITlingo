@@ -2,6 +2,7 @@ package com.itlingo.progress;
 
 import com.itlingo.content.ContentService;
 import com.itlingo.content.ContentService.AnswerKey;
+import com.itlingo.content.Lang;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.springframework.http.HttpStatus;
@@ -25,8 +26,8 @@ public class ProgressService {
     }
 
     @Transactional
-    public AnswerResult submitAnswer(String userId, long questionId, int selectedIndex) {
-        AnswerKey key = content.findAnswerKey(questionId)
+    public AnswerResult submitAnswer(String userId, long questionId, int selectedIndex, Lang lang) {
+        AnswerKey key = content.findAnswerKey(questionId, lang)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Question not found"));
         if (selectedIndex < 0 || selectedIndex >= key.optionCount()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected option is out of range");
