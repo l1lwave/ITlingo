@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Smoke-starts the backend of a checkout (a task worktree or the repo root), checks that it serves
+# the API, then stops it. Catches failures that unit tests cannot see: bean wiring, configuration,
+# schema update, seeding.
+#
+# It never touches the developer's running app or data: it uses its own port (default 8090) and its
+# own database `itlingo_smoke` on the local MySQL (created automatically, reused between runs).
+#
+# Usage: scripts/smoke-backend.sh <checkout-path>
+# Exit codes: 0 started and answered, 1 failed, 2 bad usage.
+set -euo pipefail
+
+if [ "$#" -ne 1 ]; then
+  echo "usage: $0 <checkout-path>" >&2
+  exit 2
+fi
+
+backend="$1/backend"
+if [ ! -f "$backend/pom.xml" ]; then
+  echo "no backend/pom.xml under $1" >&2
+  exit 2
+fi
+
+port="${SMOKE_PORT:-8090}"
+timeout_s="${SMOKE_TIMEOUT:-150}"
+db_url="jdbc:mysql://localhost:3306/itlingo_smoke?createDatabaseIfNotExist=true"
+log="$(mktemp "${TMPDIR:-/tmp}/itlingo-smoke.XXXXXX")"
+
+if lsof -ti "tcp:$port" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "SMOKE FAIL: port $port is already in use" >&2
+  exit 1
+fi
+
+(cd "$backend" && SPRING_DATASOURCE_URL="$db_url" SERVER_PORT="$port" exec mvn -B spring-boot:run >"$log" 2>&1) &
+mvn_pid=$!
+
+stop_app() {
+  # spring-boot:run forks the app JVM; stop whatever listens on the port, then Maven itself.
+  local app_pids
+  app_pids="$(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)"
+  [ -n "$app_pids" ] && kill $app_pids 2>/dev/null || true
+  kill "$mvn_pid" 2>/dev/null || true
+  wait "$mvn_pid" 2>/dev/null || true
+}
+trap stop_app EXIT
+
+started=no
+reason="did not start within ${timeout_s}s"
+for _ in $(seq 1 "$timeout_s"); do
+  if grep -q "Started .* in .* seconds" "$log"; then started=yes; break; fi
+  if grep -q -E "APPLICATION FAILED|Application run failed|BUILD FAILURE" "$log"; then
+    reason="failed during startup"; break
+  fi
+  if ! kill -0 "$mvn_pid" 2>/dev/null; then reason="Maven exited before the application started"; break; fi
+  sleep 1
+done
+
+show_failure() {
+  echo "--- key lines from $log"
+  sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E "ERROR|Caused by|APPLICATION FAILED|BUILD FAILURE|Exception" | head -20
+}
+
+if [ "$started" != yes ]; then
+  echo "SMOKE FAIL: the application $reason"
+  show_failure
+  exit 1
+fi
+
+body="$(curl -fsS "http://localhost:$port/api/topics?lang=ru" || true)"
+if [[ "$body" != \[\{* ]]; then
+  echo "SMOKE FAIL: GET /api/topics?lang=ru did not return a non-empty list"
+  echo "response: ${body:0:200}"
+  show_failure
+  exit 1
+fi
+
+seed_line="$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -o "Content seeder:.*" | head -1 || true)"
+echo "SMOKE OK: started on port $port with database itlingo_smoke; /api/topics answered"
+[ -n "$seed_line" ] && echo "$seed_line"
+rm -f "$log"

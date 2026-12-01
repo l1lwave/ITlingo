@@ -28,7 +28,11 @@ Input: BRANCH (and optionally WORKTREE).
      dependency without an ADR in `docs/adr/`.
    - **Scope:** files outside the subtask's FILES were not changed, except by senior-dev with a reason.
    - Known debt listed in `CLAUDE.md` is not a finding unless the branch makes it worse.
-3. Output:
+3. **Backend start check:** if the diff touches `backend/`, run `scripts/smoke-backend.sh <WORKTREE>`
+   from the repository root (it uses port 8090 and the `itlingo_smoke` database, never the developer's
+   app or data). Quote its result line. `SMOKE FAIL` is a blocker: the verdict is REQUEST_CHANGES and
+   the finding includes the key error lines it printed.
+4. Output:
    - Verdict: APPROVE or REQUEST_CHANGES
    - Findings, each with severity (blocker, major, minor), file:line, and the required fix in words.
      Mark security findings with `[security]`.
@@ -45,6 +49,8 @@ Input: the integration branch (normally `develop`).
    - `cd frontend && npm ci`
    - `cd frontend && npm run lint`
    - `cd frontend && npm run build`
+   - `scripts/smoke-backend.sh <checkout>` (run from the repository root, pointing at the checkout being
+     built)
 3. Report: PASS or FAIL; for each step the command, result, and test counts; on failure the first 30
    relevant error lines and the likely owner (from `git log --oneline -- <file>`).
 

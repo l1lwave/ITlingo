@@ -35,6 +35,9 @@ API (port 8081; the Vite dev server proxies `/api` to it):
 
 - Backend build and tests: `cd backend && mvn -B clean verify`
 - Backend run: `cd backend && mvn spring-boot:run` (needs local MySQL)
+- Backend start check: `scripts/smoke-backend.sh <checkout-path>` — starts the backend of that checkout on
+  port 8090 with its own database `itlingo_smoke`, checks `GET /api/topics?lang=ru`, stops it. Prints
+  `SMOKE OK` or `SMOKE FAIL` with the key error lines. Never touches port 8081 or the `itlingo` database.
 - Frontend: `cd frontend && npm ci`, `npm run lint`, `npm run build`, `npm run dev`
 - There is no frontend test runner yet, and the backend has no tests yet. Adding a test framework or
   any dependency is a tech-lead decision.
@@ -97,9 +100,25 @@ main session, because subagents cannot start other subagents.
 - Work only inside the worktree given in the task message; never touch files outside it.
 - Never push, rebase, reset, or switch branches. Only the tech lead merges, using `scripts/merge-feature.sh`.
 - Never run `DROP`, `TRUNCATE` or `DELETE` on the database by hand. Never touch other databases on the
-  local MySQL server (for example `eco_*`).
+  local MySQL server (for example `eco_*`). The only databases the team uses are `itlingo` (the
+  developer's) and `itlingo_smoke` (only through `scripts/smoke-backend.sh`).
 - Do not start the backend on port 8081 from a worktree; it collides with the developer's running app.
-  Tests must not need a running server.
+  Tests must not need a running server. The only allowed way to start the backend from a worktree is
+  `scripts/smoke-backend.sh`.
+
+### Backend start check (mandatory)
+
+Unit and slice tests do not prove the application starts: bean wiring, configuration, the Hibernate
+schema update and the seeder only run on a real start. (On 2026-12-01 a reviewed branch with 99 green
+tests was merged and the backend failed to start — see T11.) Therefore:
+
+- Any branch that changes `backend/` must print `SMOKE OK` from `scripts/smoke-backend.sh <worktree>`:
+  - the developer (senior-dev or junior-backend) runs it before reporting DONE;
+  - the reviewer runs it in REVIEW mode; `SMOKE FAIL` is a blocker, so no APPROVE;
+  - the tech lead does not merge a backend branch without the reviewer's `SMOKE OK`.
+- FINAL_BUILD also runs it on the integration checkout.
+- After merging backend changes, the tech lead restarts the developer's backend (or tells the user to)
+  and confirms it starts.
 - Never print or log passwords, JWTs, or the JWT secret.
 - Code comments in English. Reports to the user are written in Russian.
 - Retry limit: 3 attempts (one attempt = one change + one re-run). After that, return an ESCALATION report.

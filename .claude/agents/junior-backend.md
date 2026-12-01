@@ -28,7 +28,9 @@ commands as `cd <WORKTREE>/backend && ...`.
 
 ## Build and retry policy
 
-- Run `cd <WORKTREE>/backend && mvn -B clean verify`.
+- Run `cd <WORKTREE>/backend && mvn -B clean verify`, then, from the repository root,
+  `scripts/smoke-backend.sh <WORKTREE>`. Both must pass (`SMOKE OK`); a `SMOKE FAIL` counts as a failed
+  attempt. Never start the app any other way.
 - If it fails: read the error, make one change, re-run. That is one attempt.
 - At most 3 attempts. After the third failure, stop immediately and return an ESCALATION report.
   Do not try a fourth approach.

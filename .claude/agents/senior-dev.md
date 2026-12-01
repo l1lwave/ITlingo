@@ -34,7 +34,9 @@ If SPEC contains an ESCALATION report from a junior:
 
 ## Build and retry policy
 
-- Backend: `cd <WORKTREE>/backend && mvn -B clean verify`
+- Backend: `cd <WORKTREE>/backend && mvn -B clean verify`, then, from the repository root,
+  `scripts/smoke-backend.sh <WORKTREE>` must print `SMOKE OK` (real start on port 8090 with the
+  `itlingo_smoke` database — never start the app any other way)
 - Frontend: `cd <WORKTREE>/frontend && npm ci` (only if `node_modules` is missing), `npm run lint`, `npm run build`
 - If something fails: analyze, change, re-run. One attempt = one change + one re-run.
 - At most 3 attempts. After that, stop and return an ESCALATION report to the tech lead. Do not ask

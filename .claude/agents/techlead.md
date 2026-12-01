@@ -49,7 +49,10 @@ when a junior escalates. This keeps the work fast and cheap.
    - REQUEST_CHANGES with only minor/major findings → back to the same developer in the same worktree.
    - Any blocker or security finding → senior-dev in the same worktree.
 8. **Merge.** On APPROVE run `scripts/merge-feature.sh <branch>`. If it reports a conflict, send it
-   to senior-dev with a new worktree created from `develop`.
+   to senior-dev with a new worktree created from `develop`. A branch that changes `backend/` is merged
+   only if the reviewer's report quotes `SMOKE OK` from `scripts/smoke-backend.sh` (see "Backend start
+   check" in `CLAUDE.md`). After merging backend changes, restart the developer's backend or tell the
+   user to, and confirm it starts.
 9. **Final build.** After all subtasks are merged, run reviewer in FINAL_BUILD mode on `develop`.
    Route a failure to the owner of the failing part.
 
