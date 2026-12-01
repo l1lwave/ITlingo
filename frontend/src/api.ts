@@ -1,0 +1,59 @@
+export type Session = {
+  token: string;
+  userId: string;
+  email: string;
+  name: string;
+};
+
+export type Topic = { slug: string; title: string; description: string };
+export type Question = { id: number; prompt: string; options: string[] };
+export type AnswerResult = {
+  correct: boolean;
+  correctIndex: number;
+  explanation: string;
+  xpGained: number;
+  totalXp: number;
+  streakDays: number;
+};
+export type Stats = { xp: number; streakDays: number };
+
+const SESSION_KEY = 'itlingo.session';
+
+export function loadSession(): Session | null {
+  const raw = localStorage.getItem(SESSION_KEY);
+  return raw ? (JSON.parse(raw) as Session) : null;
+}
+
+export function saveSession(session: Session | null): void {
+  if (session) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } else {
+    localStorage.removeItem(SESSION_KEY);
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(path, { ...options, headers: { ...headers, ...(options.headers as Record<string, string>) } });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error ?? `Request failed (${res.status})`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  register: (email: string, displayName: string, password: string) =>
+    request<Session>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name: displayName, email, password }),
+    }),
+  login: (email: string, password: string) =>
+    request<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  topics: () => request<Topic[]>('/api/topics'),
+  questions: (slug: string) => request<Question[]>(`/api/topics/${slug}/questions`),
+  answer: (token: string, questionId: number, selectedIndex: number) =>
+    request<AnswerResult>('/api/answers', { method: 'POST', body: JSON.stringify({ questionId, selectedIndex }) }, token),
+  stats: (token: string) => request<Stats>('/api/me/stats', {}, token),
+};
