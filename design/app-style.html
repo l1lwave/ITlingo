@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ITlingo — стиль приложения и маскот Байт</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* ITlingo dark style concept. Original palette and mascot; inspired by the general
+       "chunky 3D buttons on a dark background" look, not by any specific brand's assets. */
+    :root {
+      --bg: #0e151b;
+      --surface: #17212a;
+      --surface-2: #1f2b35;
+      --line: #2a3843;
+      --text: #f1f5f9;
+      --muted: #8796a4;
+
+      --teal: #14d3a0;
+      --teal-dark: #0a9c75;
+      --blue: #2fb3ff;
+      --blue-dark: #1680c2;
+      --orange: #ff9a1f;
+      --orange-dark: #d26a00;
+      --gold: #ffcb3d;
+      --red: #ff5a5f;
+      --red-dark: #c8343a;
+      --red-bg: #2a1c20;
+
+      --radius: 16px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: #070b0f; }
+
+    .page-title {
+      max-width: 1700px; margin: 0 auto; padding: 28px 24px 8px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .page-title h1 { margin: 0; font-size: 22px; font-weight: 800; }
+    .page-title p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+
+    .board {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 28px;
+      padding: 20px 24px 48px; max-width: 1760px; margin: 0 auto;
+    }
+    .shot { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .caption { color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0.2px; }
+
+    .phone {
+      position: relative; width: 390px; height: 844px; border-radius: 44px; overflow: hidden;
+      background: var(--bg); border: 1px solid #1d2932;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+      display: flex; flex-direction: column;
+    }
+
+    /* Mock status bar (design only — the real app uses the phone's own). */
+    .status { height: 46px; padding: 16px 28px 0 32px; display: flex; justify-content: space-between;
+      font-size: 15px; font-weight: 700; flex-shrink: 0; }
+    .status i { display: inline-block; width: 64px; height: 12px; border-radius: 3px;
+      background: linear-gradient(90deg, #fff 0 40%, transparent 40% 48%, #fff 48% 68%, transparent 68% 76%, #fff 76%);
+      opacity: 0.9; margin-top: 3px; }
+
+    /* ---------- Shared building blocks ---------- */
+
+    .btn {
+      display: flex; align-items: center; justify-content: center; width: 100%; height: 52px;
+      border: none; border-radius: 16px; font: inherit; font-size: 15px; font-weight: 800;
+      letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer;
+      transition: transform 80ms ease, box-shadow 80ms ease;
+    }
+    .btn:active { transform: translateY(3px); }
+    .btn-teal { background: var(--teal); color: #052a20; box-shadow: 0 5px 0 var(--teal-dark); }
+    .btn-teal:active { box-shadow: 0 2px 0 var(--teal-dark); }
+    .btn-red { background: var(--red); color: #2b0507; box-shadow: 0 5px 0 var(--red-dark); }
+    .btn-red:active { box-shadow: 0 2px 0 var(--red-dark); }
+    .btn-ghost { width: 52px; flex-shrink: 0; background: transparent; color: var(--muted);
+      box-shadow: inset 0 0 0 2px var(--line), 0 4px 0 var(--line); }
+
+    .footer { margin-top: auto; padding: 16px 20px 30px; display: flex; gap: 12px; }
+
+    /* ---------- Screen 1: learning path ---------- */
+
+    .stats-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 20px 14px; }
+    .chip { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 17px; }
+    .chip.lang { padding: 4px 9px; border-radius: 8px; background: var(--surface-2);
+      box-shadow: 0 3px 0 var(--line); font-size: 13px; letter-spacing: 0.5px; }
+    .chip.streak { color: var(--orange); }
+    .chip.xp { color: var(--gold); }
+    .chip.goal { color: var(--blue); }
+
+    .unit {
+      margin: 0 16px; border-radius: var(--radius); background: var(--teal); color: #04281e;
+      box-shadow: 0 5px 0 var(--teal-dark); display: flex; overflow: hidden;
+    }
+    .unit-text { flex: 1; padding: 14px 16px; }
+    .unit-kicker { font-size: 12px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; opacity: 0.75; }
+    .unit-title { font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .unit-guide { width: 64px; display: grid; place-items: center; border-left: 2px solid rgba(4, 40, 30, 0.18); }
+
+    .path { position: relative; flex: 1; padding-top: 34px; }
+    .node {
+      position: absolute; width: 74px; height: 68px; border-radius: 50%;
+      display: grid; place-items: center;
+    }
+    .node.done { background: var(--teal); box-shadow: 0 7px 0 var(--teal-dark); }
+    .node.locked { background: #2b3843; box-shadow: 0 7px 0 #1d2730; }
+    .node.current { background: var(--teal); box-shadow: 0 7px 0 var(--teal-dark); }
+    .ring {
+      position: absolute; width: 96px; height: 96px; border-radius: 50%;
+      background: conic-gradient(var(--teal) 0 43%, #2b3843 43% 100%);
+      -webkit-mask: radial-gradient(circle, transparent 41px, #000 42px);
+              mask: radial-gradient(circle, transparent 41px, #000 42px);
+    }
+    .start-bubble {
+      position: absolute; padding: 9px 14px; border-radius: 12px; background: var(--surface-2);
+      color: var(--teal); font-weight: 800; font-size: 14px; letter-spacing: 0.6px;
+      box-shadow: inset 0 0 0 2px var(--line); white-space: nowrap;
+      animation: bob 1.6s ease-in-out infinite;
+    }
+    .start-bubble::after {
+      content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px;
+      border: 8px solid transparent; border-bottom: 0; border-top-color: var(--line);
+    }
+    @keyframes bob { 50% { transform: translateY(-5px); } }
+
+    .divider { position: absolute; left: 24px; right: 24px; display: flex; align-items: center; gap: 12px;
+      color: var(--muted); font-weight: 700; font-size: 15px; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 2px; background: var(--line); }
+
+    .tabbar { display: flex; justify-content: space-around; padding: 10px 24px 28px;
+      border-top: 2px solid var(--line); background: var(--bg); }
+    .tab { width: 58px; height: 48px; border-radius: 14px; display: grid; place-items: center; }
+    .tab.active { background: rgba(47, 179, 255, 0.12); box-shadow: inset 0 0 0 2px var(--blue); }
+
+    /* ---------- Screen 2: question with feedback ---------- */
+
+    .quiz-top { display: flex; align-items: center; gap: 14px; padding: 8px 20px 0; }
+    .bar { flex: 1; height: 16px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .bar > span { display: block; width: 62%; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--teal), var(--blue));
+      box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.25); }
+    .combo { color: var(--orange); font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 4px; }
+
+    .quiz-body { padding: 26px 20px 0; }
+    .label { color: var(--blue); font-weight: 800; font-size: 13px; letter-spacing: 0.8px; text-transform: uppercase;
+      display: flex; align-items: center; gap: 8px; }
+    .prompt-row { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; }
+    .prompt { margin: 0; font-size: 21px; line-height: 1.35; font-weight: 700; }
+    .prompt code { font-family: 'SF Mono', Menlo, Consolas, monospace; color: var(--teal); font-size: 19px; }
+
+    .options { display: flex; flex-direction: column; gap: 12px; margin-top: 26px; }
+    .opt {
+      height: 58px; border-radius: 16px; background: var(--surface);
+      box-shadow: inset 0 0 0 2px var(--line), 0 4px 0 var(--line);
+      display: flex; align-items: center; padding: 0 18px; gap: 14px;
+      font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 17px; font-weight: 700;
+    }
+    .opt b { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+      font-family: 'Inter', sans-serif; font-size: 13px; color: var(--muted); box-shadow: inset 0 0 0 2px var(--line); }
+    .opt.picked-wrong { background: var(--red-bg); color: var(--red);
+      box-shadow: inset 0 0 0 2px var(--red), 0 4px 0 var(--red-dark); }
+    .opt.picked-wrong b { color: var(--red); box-shadow: inset 0 0 0 2px var(--red); }
+
+    .feedback { margin-top: auto; background: var(--red-bg); padding: 18px 20px 30px; }
+    .feedback-head { display: flex; align-items: center; gap: 10px; color: var(--red); font-size: 21px; font-weight: 800; }
+    .feedback p { margin: 8px 0 0; color: #ffb4b7; font-size: 15px; line-height: 1.4; }
+    .feedback p strong { color: var(--red); }
+    .feedback .btn { margin-top: 16px; }
+
+    /* ---------- Screen 3: streak ---------- */
+
+    .center { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 30px 24px 0; text-align: center; }
+    .big-num {
+      font-size: 118px; line-height: 1; font-weight: 900; letter-spacing: -4px; margin-top: 6px;
+      background: linear-gradient(180deg, #ffe066 0%, var(--orange) 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .big-sub { font-size: 24px; font-weight: 800; margin-top: 4px; }
+    .hint { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 14px 10px 0; }
+
+    .week { width: 100%; margin-top: 30px; padding: 16px 12px; border-radius: var(--radius);
+      box-shadow: inset 0 0 0 2px var(--line); }
+    .week-days, .week-dots { display: grid; grid-template-columns: repeat(7, 1fr); }
+    .week-days span { color: var(--muted); font-size: 13px; font-weight: 700; }
+    .week-days span.today { color: var(--orange); }
+    .week-dots { margin-top: 10px; position: relative; }
+    .week-dots::before {
+      content: ''; position: absolute; left: 4px; top: 0; height: 36px; border-radius: 999px;
+      width: calc((100% - 8px) * 4 / 7 + 2px);
+      background: linear-gradient(90deg, #ffb340, var(--orange)); box-shadow: 0 0 0 2px #ffd27a inset;
+    }
+    .dot { position: relative; width: 36px; height: 36px; margin: 0 auto; border-radius: 50%;
+      display: grid; place-items: center; }
+    .dot.off { background: var(--surface-2); }
+
+    /* ---------- Screen 4: lesson complete ---------- */
+
+    .done-title {
+      font-size: 32px; font-weight: 900; margin: 10px 0 0; letter-spacing: -0.5px;
+      background: linear-gradient(90deg, var(--teal), var(--blue));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin-top: 26px; }
+    .card { border-radius: 14px; overflow: hidden; border: 2px solid; }
+    .card-head { padding: 6px 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #0e151b; }
+    .card-body { padding: 12px 4px 14px; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--bg); }
+    .card.gold { border-color: var(--gold); } .card.gold .card-head { background: var(--gold); } .card.gold .card-body { color: var(--gold); }
+    .card.teal { border-color: var(--teal); } .card.teal .card-head { background: var(--teal); } .card.teal .card-body { color: var(--teal); }
+    .card.blue { border-color: var(--blue); } .card.blue .card-head { background: var(--blue); } .card.blue .card-body { color: var(--blue); }
+
+    .confetti { position: absolute; inset: 0; pointer-events: none; }
+    .confetti span { position: absolute; width: 8px; height: 14px; border-radius: 2px; opacity: 0.9; }
+
+    /* Mascot idle motion */
+    .bounce { animation: hop 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+    @keyframes hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    .flicker { animation: flick 1.2s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+    @keyframes flick { to { transform: scale(1.04, 0.97); } }
+
+    /* ---------- Mascot sheet ---------- */
+    .mascots { display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; justify-content: center;
+      max-width: 900px; margin: 0 auto; padding: 8px 24px 40px; }
+    .mascot-cell { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Mascot "Байт": an original cartoon computer. Defined once as SVG symbols and reused. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="caseGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f4f8fb" /><stop offset="1" stop-color="#d6e1ea" />
+      </linearGradient>
+      <radialGradient id="screenGlow" cx="50%" cy="45%" r="65%">
+        <stop offset="0" stop-color="#11353a" /><stop offset="1" stop-color="#071318" />
+      </radialGradient>
+      <linearGradient id="flameGrad" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#ff7a00" /><stop offset="0.55" stop-color="#ffb21f" /><stop offset="1" stop-color="#ffe680" />
+      </linearGradient>
+
+      <!-- Body shared by every pose: monitor, screen, stand. -->
+      <g id="byte-body">
+        <ellipse cx="100" cy="186" rx="46" ry="7" fill="#000" opacity="0.35" />
+        <!-- stand -->
+        <rect x="86" y="140" width="28" height="22" rx="6" fill="#b8c7d4" />
+        <rect x="62" y="158" width="76" height="20" rx="10" fill="#9fb1c1" />
+        <rect x="62" y="154" width="76" height="18" rx="9" fill="url(#caseGrad)" />
+        <!-- monitor case (3D bottom edge) -->
+        <rect x="30" y="34" width="140" height="116" rx="30" fill="#a9bccb" />
+        <rect x="30" y="28" width="140" height="114" rx="30" fill="url(#caseGrad)" />
+        <!-- screen -->
+        <rect x="44" y="42" width="112" height="82" rx="18" fill="url(#screenGlow)" />
+        <rect x="44" y="42" width="112" height="82" rx="18" fill="none" stroke="#14d3a0" stroke-opacity="0.35" stroke-width="2" />
+        <path d="M54 52 h30" stroke="#ffffff" stroke-opacity="0.18" stroke-width="5" stroke-linecap="round" />
+        <!-- power LED and vents -->
+        <circle cx="152" cy="133" r="4" fill="#14d3a0" />
+        <path d="M58 133 h10 M74 133 h10" stroke="#a9bccb" stroke-width="3" stroke-linecap="round" />
+        <!-- cheeks -->
+        <circle cx="62" cy="104" r="6" fill="#ff7b9c" opacity="0.45" />
+        <circle cx="138" cy="104" r="6" fill="#ff7b9c" opacity="0.45" />
+      </g>
+
+      <g id="arms-down" fill="none" stroke="#d6e1ea" stroke-width="9" stroke-linecap="round">
+        <path d="M32 98 C18 104 14 118 20 130" /><path d="M168 98 C182 104 186 118 180 130" />
+        <circle cx="20" cy="132" r="7" fill="#f4f8fb" stroke="none" /><circle cx="180" cy="132" r="7" fill="#f4f8fb" stroke="none" />
+      </g>
+      <g id="arms-up" fill="none" stroke="#d6e1ea" stroke-width="9" stroke-linecap="round">
+        <path d="M34 80 C16 70 12 52 18 36" /><path d="M166 80 C184 70 188 52 182 36" />
+        <circle cx="18" cy="32" r="8" fill="#f4f8fb" stroke="none" /><circle cx="182" cy="32" r="8" fill="#f4f8fb" stroke="none" />
+      </g>
+      <g id="arm-wave" fill="none" stroke="#d6e1ea" stroke-width="9" stroke-linecap="round">
+        <path d="M32 98 C18 104 14 118 20 130" /><path d="M168 86 C186 78 192 62 188 46" />
+        <circle cx="20" cy="132" r="7" fill="#f4f8fb" stroke="none" /><circle cx="188" cy="42" r="8" fill="#f4f8fb" stroke="none" />
+      </g>
+
+      <!-- Faces drawn as glowing pixels on the screen -->
+      <g id="face-happy" fill="#3dffc4">
+        <rect x="74" y="64" width="13" height="18" rx="4" /><rect x="113" y="64" width="13" height="18" rx="4" />
+        <rect x="77" y="67" width="5" height="5" rx="1.5" fill="#d9fff2" /><rect x="116" y="67" width="5" height="5" rx="1.5" fill="#d9fff2" />
+        <path d="M84 96 Q100 110 116 96" fill="none" stroke="#3dffc4" stroke-width="5" stroke-linecap="round" />
+      </g>
+      <g id="face-joy" fill="none" stroke="#3dffc4" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M72 78 L80 68 L88 78" /><path d="M112 78 L120 68 L128 78" />
+        <path d="M82 92 Q100 116 118 92 Z" fill="#3dffc4" />
+      </g>
+      <g id="face-cool">
+        <path d="M60 66 h80 v6 h-6 c0 12 -6 18 -16 18 c-10 0 -14 -6 -15 -14 h-6 c-1 8 -5 14 -15 14 c-10 0 -16 -6 -16 -18 h-6 z" fill="#0b0f12" stroke="#3dffc4" stroke-width="2" />
+        <path d="M72 72 l8 8 M110 72 l8 8" stroke="#3dffc4" stroke-opacity="0.8" stroke-width="3" stroke-linecap="round" />
+        <path d="M86 102 Q102 112 118 98" fill="none" stroke="#3dffc4" stroke-width="5" stroke-linecap="round" />
+      </g>
+      <g id="face-oops" fill="#ff8a8e">
+        <rect x="75" y="66" width="12" height="14" rx="4" /><rect x="113" y="66" width="12" height="14" rx="4" />
+        <!-- brows raised in the middle: upset, not angry -->
+        <path d="M72 63 l14 -6 M128 63 l-14 -6" stroke="#ff8a8e" stroke-width="4" stroke-linecap="round" />
+        <path d="M86 104 Q100 94 114 104" fill="none" stroke="#ff8a8e" stroke-width="5" stroke-linecap="round" />
+      </g>
+
+      <symbol id="byte-happy" viewBox="0 0 200 200"><use href="#arms-down" /><use href="#byte-body" /><use href="#face-happy" /></symbol>
+      <symbol id="byte-wave" viewBox="0 0 200 200"><use href="#arm-wave" /><use href="#byte-body" /><use href="#face-happy" /></symbol>
+      <symbol id="byte-joy" viewBox="0 0 200 200"><use href="#arms-up" /><use href="#byte-body" /><use href="#face-joy" /></symbol>
+      <symbol id="byte-cool" viewBox="0 0 200 200"><use href="#arms-down" /><use href="#byte-body" /><use href="#face-cool" /></symbol>
+      <symbol id="byte-oops" viewBox="0 0 200 200"><use href="#arms-down" /><use href="#byte-body" /><use href="#face-oops" /></symbol>
+
+      <!-- Flame behind Byte on the streak screen -->
+      <symbol id="flame" viewBox="0 0 200 240">
+        <path d="M100 6 C112 40 150 54 160 98 C168 60 186 70 186 70 C200 120 188 196 134 226 C116 236 84 236 66 226 C12 196 0 128 22 86 C26 108 40 118 40 118 C34 72 70 52 100 6 Z" fill="url(#flameGrad)" />
+        <path d="M100 70 C110 96 136 108 138 146 C140 186 118 208 100 208 C82 208 60 186 62 150 C64 120 88 106 100 70 Z" fill="#fff2b3" opacity="0.55" />
+      </symbol>
+
+      <!-- Small icons -->
+      <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 2-5 0 2 1.5 3 1.5 3C9 7 11 5 12 2z" fill="currentColor" /></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6.2L13.5 2z" fill="currentColor" /></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6" /><circle cx="12" cy="12" r="4" fill="currentColor" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor" /></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.6" /></symbol>
+      <symbol id="i-chest" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2.5" fill="currentColor" /><path d="M3 11a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5" fill="currentColor" opacity="0.7" /><rect x="10.5" y="11" width="3" height="4" rx="1" fill="#0e151b" /></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4.5 9.5 4.6 12 6.3c2.5-1.7 5.5-1.8 8-.8V19c-2.5-1-5.5-.9-8 .8-2.5-1.7-5.5-1.8-8-.8z" fill="currentColor" /></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3.5 21 11v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="currentColor" /></symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 0 1-10 0zM5 4h2v3H4.5A1.5 1.5 0 0 1 3 5.5 1.5 1.5 0 0 1 4.5 4zm14 0h-2v3h2.5A1.5 1.5 0 0 0 21 5.5 1.5 1.5 0 0 0 19.5 4zM10.5 13h3v4h-3zM7.5 18h9v3h-9z" fill="currentColor" /></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.5" fill="currentColor" /><path d="M3.5 21c.8-4.5 4.3-7 8.5-7s7.7 2.5 8.5 7z" fill="currentColor" /></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /><circle cx="4" cy="6" r="1.6" fill="currentColor" /><circle cx="4" cy="12" r="1.6" fill="currentColor" /><circle cx="4" cy="18" r="1.6" fill="currentColor" /></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12v7.5h14V12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6" /><path d="M12 7v5l3.5 2.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></symbol>
+    </defs>
+  </svg>
+
+  <header class="page-title">
+    <svg width="56" height="56" aria-hidden="true"><use href="#byte-wave" /></svg>
+    <div>
+      <h1>ITlingo — тёмный стиль и маскот «Байт»</h1>
+      <p>Концепт: объёмные кнопки, путь уроков, серия дней, итоги урока. Палитра и маскот — оригинальные.</p>
+    </div>
+  </header>
+
+  <main class="board">
+
+    <!-- ===== Screen 1: learning path ===== -->
+    <section class="shot">
+      <div class="phone">
+        <div class="status" aria-hidden="true"><span>9:41</span><i></i></div>
+
+        <div class="stats-row">
+          <span class="chip lang">RU</span>
+          <span class="chip streak"><svg width="22" height="22"><use href="#i-flame" /></svg>12</span>
+          <span class="chip xp"><svg width="22" height="22"><use href="#i-bolt" /></svg>340</span>
+          <span class="chip goal"><svg width="22" height="22"><use href="#i-target" /></svg>3/5</span>
+        </div>
+
+        <div class="unit">
+          <div class="unit-text">
+            <div class="unit-kicker">Тема 2 · вопрос 3 из 7</div>
+            <div class="unit-title">Основы Java</div>
+          </div>
+          <div class="unit-guide"><svg width="28" height="28" color="#04281e"><use href="#i-list" /></svg></div>
+        </div>
+
+        <div class="path">
+          <div class="node done" style="left:158px; top:22px"><svg width="34" height="34" color="#04281e"><use href="#i-check" /></svg></div>
+          <div class="node done" style="left:102px; top:110px"><svg width="34" height="34" color="#04281e"><use href="#i-star" /></svg></div>
+
+          <!-- bubble centred over the current node (node centre x = 184) -->
+          <div class="start-bubble" style="left:138px; top:204px">НАЧАТЬ</div>
+          <div class="ring" style="left:136px; top:250px"></div>
+          <div class="node current" style="left:147px; top:261px"><svg width="34" height="34" color="#04281e"><use href="#i-code" /></svg></div>
+
+          <svg class="bounce" width="118" height="118" style="position:absolute; left:256px; top:150px" aria-label="Маскот Байт машет рукой"><use href="#byte-wave" /></svg>
+
+          <div class="node locked" style="left:96px; top:362px"><svg width="30" height="30" color="#516272"><use href="#i-chest" /></svg></div>
+          <div class="divider" style="top:452px">Дальше: SQL</div>
+          <div class="node locked" style="left:158px; top:492px"><svg width="28" height="28" color="#516272"><use href="#i-lock" /></svg></div>
+        </div>
+
+        <nav class="tabbar" aria-label="Навигация">
+          <span class="tab active"><svg width="28" height="28" color="#2fb3ff"><use href="#i-home" /></svg></span>
+          <span class="tab"><svg width="28" height="28" color="#ffcb3d"><use href="#i-trophy" /></svg></span>
+          <span class="tab"><svg width="28" height="28" color="#14d3a0"><use href="#i-book" /></svg></span>
+          <span class="tab"><svg width="28" height="28" color="#8796a4"><use href="#i-user" /></svg></span>
+        </nav>
+      </div>
+      <div class="caption">1 · Путь уроков</div>
+    </section>
+
+    <!-- ===== Screen 2: question with wrong answer ===== -->
+    <section class="shot">
+      <div class="phone">
+        <div class="status" aria-hidden="true"><span>9:41</span><i></i></div>
+        <div class="quiz-top">
+          <svg width="26" height="26" color="#8796a4" aria-label="Закрыть урок"><use href="#i-x" /></svg>
+          <div class="bar"><span></span></div>
+          <span class="combo"><svg width="18" height="18"><use href="#i-flame" /></svg>3</span>
+        </div>
+
+        <div class="quiz-body">
+          <div class="label"><svg width="16" height="16"><use href="#i-code" /></svg>Новый вопрос</div>
+          <div class="prompt-row">
+            <svg width="70" height="70" style="flex-shrink:0" aria-hidden="true"><use href="#byte-oops" /></svg>
+            <p class="prompt">Какое ключевое слово запрещает наследоваться от&nbsp;класса?</p>
+          </div>
+
+          <div class="options">
+            <div class="opt picked-wrong"><b>1</b>static</div>
+            <div class="opt"><b>2</b>abstract</div>
+            <div class="opt"><b>3</b>final</div>
+            <div class="opt"><b>4</b>private</div>
+          </div>
+        </div>
+
+        <div class="feedback">
+          <div class="feedback-head"><svg width="26" height="26"><use href="#i-x" /></svg>Неверно</div>
+          <p>Правильный ответ: <strong>final</strong>. Класс с&nbsp;<strong>final</strong> нельзя расширить, а static к&nbsp;наследованию не&nbsp;относится.</p>
+          <button class="btn btn-red" type="button">Понятно</button>
+        </div>
+      </div>
+      <div class="caption">2 · Вопрос: ошибка</div>
+    </section>
+
+    <!-- ===== Screen 3: streak ===== -->
+    <section class="shot">
+      <div class="phone">
+        <div class="status" aria-hidden="true"><span>9:41</span><i></i></div>
+        <div class="center">
+          <div style="position:relative; width:230px; height:250px">
+            <svg class="flicker" width="230" height="250" style="position:absolute; inset:0" aria-hidden="true"><use href="#flame" /></svg>
+            <svg class="bounce" width="170" height="170" style="position:absolute; left:30px; top:62px" aria-label="Байт в солнечных очках"><use href="#byte-cool" /></svg>
+          </div>
+          <div class="big-num">12</div>
+          <div class="big-sub">дней подряд!</div>
+          <p class="hint">Байт перегрелся от вашего упорства. Зайдите завтра, чтобы не потерять серию.</p>
+
+          <div class="week">
+            <div class="week-days"><span>Пн</span><span>Вт</span><span>Ср</span><span class="today">Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+            <div class="week-dots">
+              <div class="dot"><svg width="18" height="18" color="#3a1a00"><use href="#i-check" /></svg></div>
+              <div class="dot"><svg width="18" height="18" color="#3a1a00"><use href="#i-check" /></svg></div>
+              <div class="dot"><svg width="18" height="18" color="#3a1a00"><use href="#i-check" /></svg></div>
+              <div class="dot"><svg width="18" height="18" color="#3a1a00"><use href="#i-check" /></svg></div>
+              <div class="dot off"></div><div class="dot off"></div><div class="dot off"></div>
+            </div>
+          </div>
+        </div>
+        <div class="footer"><button class="btn btn-teal" type="button">Продолжить</button></div>
+      </div>
+      <div class="caption">3 · Серия дней</div>
+    </section>
+
+    <!-- ===== Screen 4: lesson complete ===== -->
+    <section class="shot">
+      <div class="phone">
+        <div class="status" aria-hidden="true"><span>9:41</span><i></i></div>
+        <div class="confetti" aria-hidden="true">
+          <span style="left:44px; top:120px; background:#14d3a0; transform:rotate(20deg)"></span>
+          <span style="left:96px; top:84px; background:#ffcb3d; transform:rotate(-30deg)"></span>
+          <span style="left:300px; top:96px; background:#2fb3ff; transform:rotate(40deg)"></span>
+          <span style="left:338px; top:170px; background:#ff9a1f; transform:rotate(-15deg)"></span>
+          <span style="left:62px; top:250px; background:#ff7b9c; transform:rotate(60deg)"></span>
+          <span style="left:320px; top:280px; background:#14d3a0; transform:rotate(-50deg)"></span>
+          <span style="left:180px; top:70px; background:#ff7b9c; transform:rotate(10deg)"></span>
+        </div>
+        <div class="center" style="padding-top:60px">
+          <svg class="bounce" width="210" height="210" aria-label="Байт радуется"><use href="#byte-joy" /></svg>
+          <h2 class="done-title">Урок пройден!</h2>
+          <p class="hint" style="margin-top:8px">Тема «Основы Java» закрыта. Байт гордится вами.</p>
+
+          <div class="cards">
+            <div class="card gold"><div class="card-head">Всего XP</div><div class="card-body"><svg width="18" height="18"><use href="#i-bolt" /></svg>40</div></div>
+            <div class="card teal"><div class="card-head">Точность</div><div class="card-body"><svg width="18" height="18"><use href="#i-target" /></svg>86%</div></div>
+            <div class="card blue"><div class="card-head">Время</div><div class="card-body"><svg width="18" height="18"><use href="#i-clock" /></svg>2:14</div></div>
+          </div>
+        </div>
+        <div class="footer">
+          <button class="btn btn-ghost" type="button" aria-label="Поделиться"><svg width="22" height="22"><use href="#i-share" /></svg></button>
+          <button class="btn btn-teal" type="button">Продолжить</button>
+        </div>
+      </div>
+      <div class="caption">4 · Урок пройден</div>
+    </section>
+  </main>
+
+  <!-- Mascot sheet -->
+  <section class="mascots" aria-label="Эмоции маскота">
+    <div class="mascot-cell"><svg width="110" height="110"><use href="#byte-happy" /></svg>Обычный</div>
+    <div class="mascot-cell"><svg width="110" height="110"><use href="#byte-wave" /></svg>Привет</div>
+    <div class="mascot-cell"><svg width="110" height="110"><use href="#byte-joy" /></svg>Радость</div>
+    <div class="mascot-cell"><svg width="110" height="110"><use href="#byte-cool" /></svg>Серия</div>
+    <div class="mascot-cell"><svg width="110" height="110"><use href="#byte-oops" /></svg>Ошибка</div>
+  </section>
+</body>
+</html>
