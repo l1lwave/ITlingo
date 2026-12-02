@@ -1,5 +1,6 @@
 package com.itlingo.progress;
 
+import com.itlingo.content.ContentService;
 import com.itlingo.content.Lang;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -41,6 +42,16 @@ public class ProgressController {
     @GetMapping("/me/progress")
     public List<TopicProgressView> progress(Authentication authentication) {
         return progressService.topicProgress(authentication.getName());
+    }
+
+    // course is optional: missing or blank means every topic; an unknown slug is a 404 (from the service).
+    // Never returns the correct answer or the explanation.
+    @GetMapping("/me/mistakes")
+    public List<ContentService.TopicQuestionView> mistakes(Authentication authentication,
+                                                           @RequestParam(name = "lang", required = false) String lang,
+                                                           @RequestParam(name = "course", required = false) String course) {
+        String courseSlug = course == null || course.isBlank() ? null : course.trim();
+        return progressService.mistakes(authentication.getName(), Lang.parse(lang), courseSlug);
     }
 
     // Integer (not int) so a missing selectedIndex is rejected with 400 instead of defaulting to 0.

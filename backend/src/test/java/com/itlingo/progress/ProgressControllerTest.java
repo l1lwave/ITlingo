@@ -1,5 +1,6 @@
 package com.itlingo.progress;
 
+import com.itlingo.content.ContentService;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -225,5 +226,54 @@ class ProgressControllerTest {
         mockMvc.perform(get("/api/me/progress"))
                 .andExpect(status().isForbidden());
         verify(progressService, never()).topicProgress(anyString());
+    }
+
+    // --- mistakes (ADR 0006) ---
+
+    @Test
+    void shouldReturnMistakesWithoutCorrectAnswerForAuthenticatedUser() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.mistakes(USER, Lang.RU, "java")).thenReturn(List.of(
+                new ContentService.TopicQuestionView(7L, "Какое слово?", List.of("static", "final"), "java")));
+
+        String body = mockMvc.perform(authorized(get("/api/me/mistakes").param("lang", "ru")
+                        .param("course", " java ")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(7))
+                .andExpect(jsonPath("$[0].prompt").value("Какое слово?"))
+                .andExpect(jsonPath("$[0].options[1]").value("final"))
+                .andExpect(jsonPath("$[0].topicSlug").value("java"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(body)
+                .doesNotContain("correctIndex").doesNotContain("explanation");
+    }
+
+    @Test
+    void shouldPassNullCourseWhenMistakesCourseIsMissingOrBlank() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.mistakes(USER, Lang.EN, null)).thenReturn(List.of());
+
+        mockMvc.perform(authorized(get("/api/me/mistakes"))).andExpect(status().isOk());
+        mockMvc.perform(authorized(get("/api/me/mistakes").param("course", " "))).andExpect(status().isOk());
+        verify(progressService, org.mockito.Mockito.times(2)).mistakes(USER, Lang.EN, null);
+    }
+
+    @Test
+    void shouldReturn404WhenMistakesCourseIsUnknown() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.mistakes(USER, Lang.EN, "cobol"))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
+
+        mockMvc.perform(authorized(get("/api/me/mistakes").param("course", "cobol")))
+                .andExpect(status().isNotFound());
+    }
+
+    // Known debt (CLAUDE.md): unauthenticated requests get 403, not 401. Update this test when that changes.
+    @Test
+    void shouldReturn403WhenMistakesAreRequestedWithoutAuthentication() throws Exception {
+        mockMvc.perform(get("/api/me/mistakes"))
+                .andExpect(status().isForbidden());
+        verify(progressService, never()).mistakes(anyString(), any(), any());
     }
 }

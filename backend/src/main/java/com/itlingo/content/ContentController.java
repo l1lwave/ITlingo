@@ -37,6 +37,18 @@ public class ContentController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
     }
 
+    // course is required here (there is no "all cards" list): missing or blank is a 400, unknown is a 404,
+    // a known course without cards is an empty list.
+    @GetMapping("/flashcards")
+    public List<ContentService.FlashcardView> flashcards(@RequestParam(name = "lang", required = false) String lang,
+                                                         @RequestParam(name = "course", required = false) String course) {
+        if (course == null || course.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "course is required");
+        }
+        return contentService.listFlashcards(Lang.parse(lang), course.trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
+    }
+
     @GetMapping("/topics/{slug}/questions")
     public List<ContentService.QuestionView> questions(@PathVariable String slug,
                                                        @RequestParam(name = "lang", required = false) String lang) {

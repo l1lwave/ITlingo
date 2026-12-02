@@ -1,5 +1,6 @@
 package com.itlingo.progress;
 
+import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -215,5 +216,112 @@ class ProgressServiceTest {
 
         assertThat(view).isEqualTo(new ProgressService.StatsView(30, 1));
         verify(stats, never()).save(any(UserStats.class));
+    }
+
+    // --- mistakes (ADR 0006) ---
+
+    private static final LocalDateTime T0 = LocalDateTime.of(2026, 12, 1, 10, 0);
+
+    private static AttemptOutcome attempt(long id, long questionId, boolean correct, LocalDateTime at) {
+        return new AttemptOutcome(id, questionId, correct, at);
+    }
+
+    /** Returns the ids that mistakes() asked ContentService to render, in order. */
+    @SuppressWarnings("unchecked")
+    private List<Long> requestedIds() {
+        org.mockito.ArgumentCaptor<java.util.Collection<Long>> captor =
+                org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(content).listQuestionsWithTopic(captor.capture(), org.mockito.ArgumentMatchers.eq(Lang.EN));
+        return List.copyOf(captor.getValue());
+    }
+
+    @Test
+    void shouldNotCountAQuestionAnsweredWrongThenRightAsAMistake() {
+        when(content.questionIdsInScope(null)).thenReturn(Optional.of(List.of(1L)));
+        when(attempts.findOutcomesByUserId(USER)).thenReturn(List.of(
+                attempt(2, 1, true, T0.plusMinutes(1)),
+                attempt(1, 1, false, T0)));
+
+        service.mistakes(USER, Lang.EN, null);
+
+        assertThat(requestedIds()).isEmpty();
+    }
+
+    @Test
+    void shouldCountAQuestionAnsweredRightThenWrongAsAMistake() {
+        when(content.questionIdsInScope(null)).thenReturn(Optional.of(List.of(1L)));
+        when(attempts.findOutcomesByUserId(USER)).thenReturn(List.of(
+                attempt(1, 1, true, T0),
+                attempt(2, 1, false, T0.plusMinutes(1))));
+
+        service.mistakes(USER, Lang.EN, null);
+
+        assertThat(requestedIds()).containsExactly(1L);
+    }
+
+    @Test
+    void shouldLetTheHigherAttemptIdWinWhenAnsweredAtIsEqual() {
+        when(content.questionIdsInScope(null)).thenReturn(Optional.of(List.of(1L, 2L)));
+        when(attempts.findOutcomesByUserId(USER)).thenReturn(List.of(
+                attempt(11, 1, false, T0), attempt(10, 1, true, T0),   // latest wrong -> mistake
+                attempt(20, 2, false, T0), attempt(21, 2, true, T0))); // latest right -> not a mistake
+
+        service.mistakes(USER, Lang.EN, null);
+
+        assertThat(requestedIds()).containsExactly(1L);
+    }
+
+    @Test
+    void shouldOnlyReturnMistakesInTheCourseScope() {
+        when(content.questionIdsInScope("java")).thenReturn(Optional.of(List.of(1L)));
+        when(attempts.findOutcomesByUserId(USER)).thenReturn(List.of(
+                attempt(1, 1, false, T0),
+                attempt(2, 2, false, T0.plusMinutes(1))));
+
+        service.mistakes(USER, Lang.EN, "java");
+
+        assertThat(requestedIds()).containsExactly(1L);
+    }
+
+    @Test
+    void shouldReturnOldestMistakesFirstAndAtMostTwenty() {
+        List<Long> scope = new java.util.ArrayList<>();
+        List<AttemptOutcome> history = new java.util.ArrayList<>();
+        for (long q = 1; q <= 25; q++) {
+            scope.add(q);
+            // Question 25 was got wrong first, question 1 last.
+            history.add(attempt(q, q, false, T0.minusMinutes(q)));
+        }
+        when(content.questionIdsInScope(null)).thenReturn(Optional.of(scope));
+        when(attempts.findOutcomesByUserId(USER)).thenReturn(history);
+
+        service.mistakes(USER, Lang.EN, null);
+
+        List<Long> ids = requestedIds();
+        assertThat(ids).hasSize(ProgressService.MISTAKES_LIMIT);
+        assertThat(ids.get(0)).isEqualTo(25L);
+        assertThat(ids.get(19)).isEqualTo(6L);
+    }
+
+    @Test
+    void shouldReturnTheViewsFromContentServiceForMistakes() {
+        ContentService.TopicQuestionView view =
+                new ContentService.TopicQuestionView(1L, "Which keyword?", List.of("a", "b"), "java");
+        when(content.questionIdsInScope(null)).thenReturn(Optional.of(List.of(1L)));
+        when(attempts.findOutcomesByUserId(USER)).thenReturn(List.of(attempt(1, 1, false, T0)));
+        when(content.listQuestionsWithTopic(List.of(1L), Lang.RU)).thenReturn(List.of(view));
+
+        assertThat(service.mistakes(USER, Lang.RU, null)).containsExactly(view);
+    }
+
+    @Test
+    void shouldThrow404ForMistakesOfAnUnknownCourse() {
+        when(content.questionIdsInScope("cobol")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.mistakes(USER, Lang.EN, "cobol"))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(e -> ((ResponseStatusException) e).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        verify(attempts, never()).findOutcomesByUserId(anyString());
     }
 }

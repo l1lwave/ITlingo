@@ -17,6 +17,7 @@ class ContentSeederContextTest {
             .withBean(CourseRepository.class, () -> mock(CourseRepository.class))
             .withBean(TopicRepository.class, () -> mock(TopicRepository.class))
             .withBean(QuestionRepository.class, () -> mock(QuestionRepository.class))
+            .withBean(FlashcardRepository.class, () -> mock(FlashcardRepository.class))
             .withUserConfiguration(ContentSeeder.class);
 
     @Test

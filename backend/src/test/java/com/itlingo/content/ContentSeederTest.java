@@ -16,6 +16,7 @@ import com.itlingo.content.StarterContent.StarterCourse;
 import com.itlingo.content.StarterContent.StarterOption;
 import com.itlingo.content.StarterContent.StarterQuestion;
 import com.itlingo.content.StarterContent.StarterTopic;
+import com.itlingo.content.StarterFlashcards.StarterFlashcard;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -62,6 +63,9 @@ class ContentSeederTest {
     @Mock
     private QuestionRepository questions;
 
+    @Mock
+    private FlashcardRepository flashcards;
+
     /**
      * In-memory stand-in for the three repositories: findBySlug, findByTopicSlugOrderByIdAsc and save
      * work on maps, so a seeder run can be repeated against the state the previous run left.
@@ -70,6 +74,7 @@ class ContentSeederTest {
         final Map<String, Course> courseBySlug = new HashMap<>();
         final Map<String, Topic> topicBySlug = new HashMap<>();
         final Map<String, List<Question>> questionsByTopic = new HashMap<>();
+        final Map<String, Flashcard> flashcardBySlug = new HashMap<>();
 
         FakeDb() {
             lenient().when(courses.findBySlug(anyString()))
@@ -88,6 +93,13 @@ class ContentSeederTest {
             });
             lenient().when(questions.findByTopicSlugOrderByIdAsc(anyString())).thenAnswer(inv ->
                     List.copyOf(questionsByTopic.getOrDefault(inv.<String>getArgument(0), List.of())));
+            lenient().when(flashcards.findBySlug(anyString()))
+                    .thenAnswer(inv -> Optional.ofNullable(flashcardBySlug.get(inv.<String>getArgument(0))));
+            lenient().when(flashcards.save(any(Flashcard.class))).thenAnswer(inv -> {
+                Flashcard f = inv.getArgument(0);
+                flashcardBySlug.put(f.getSlug(), f);
+                return f;
+            });
             lenient().when(questions.save(any(Question.class))).thenAnswer(inv -> {
                 Question q = inv.getArgument(0);
                 Topic topic = (Topic) ReflectionTestUtils.getField(q, "topic");
@@ -97,6 +109,11 @@ class ContentSeederTest {
                 }
                 return q;
             });
+        }
+
+        Flashcard addFlashcard(Flashcard card) {
+            flashcardBySlug.put(card.getSlug(), card);
+            return card;
         }
 
         Course addCourse(Course course) {
@@ -136,11 +153,11 @@ class ContentSeederTest {
     void shouldInsertCoursesTopicAndQuestionWithRussianTextWhenDatabaseIsEmpty() {
         when(courses.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
         when(topics.save(any(Topic.class))).thenAnswer(inv -> inv.getArgument(0));
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, CUSTOM_STARTER);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, CUSTOM_STARTER, List.of());
 
         Result result = seeder.upsert();
 
-        assertThat(result).isEqualTo(new Result(2, 1, 1, 0, 0, 0));
+        assertThat(result).isEqualTo(new Result(2, 1, 1, 0, 0, 0, 0, 0));
         ArgumentCaptor<Course> courseCaptor = ArgumentCaptor.forClass(Course.class);
         verify(courses, times(2)).save(courseCaptor.capture());
         assertThat(courseCaptor.getAllValues())
@@ -172,7 +189,7 @@ class ContentSeederTest {
         new FakeDb();
         List<StarterTopic> starter = List.of(new StarterTopic(StarterContent.SHARED, "git", "Git", "Git",
                 "Version control", "Контроль версий", List.of()));
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, starter, List.of());
 
         seeder.upsert();
 
@@ -186,7 +203,7 @@ class ContentSeederTest {
         when(courses.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
         when(topics.save(any(Topic.class))).thenAnswer(inv -> inv.getArgument(0));
         int expectedQuestions = StarterContent.TOPICS.stream().mapToInt(t -> t.questions().size()).sum();
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards);
 
         seeder.run();
 
@@ -207,12 +224,12 @@ class ContentSeederTest {
                         List.of(KEYWORD_QUESTION, SECOND_QUESTION)),
                 new StarterTopic("english-it", "it-vocabulary", "Core IT Vocabulary", "Базовая IT-лексика",
                         "Words", "Слова", List.of(SECOND_QUESTION)));
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, starter, List.of());
 
         Result result = seeder.upsert();
 
         // english-it course; it-vocabulary topic; SECOND_QUESTION in java and in it-vocabulary.
-        assertThat(result).isEqualTo(new Result(1, 1, 2, 0, 0, 0));
+        assertThat(result).isEqualTo(new Result(1, 1, 2, 0, 0, 0, 0, 0));
         assertThat(db.courseBySlug.get("english-it").getPosition()).isEqualTo(1);
         assertThat(db.topicBySlug.get("it-vocabulary").getCourse().getSlug()).isEqualTo("english-it");
         assertThat(db.questionsByTopic.get("java")).hasSize(2).startsWith(existing);
@@ -226,15 +243,16 @@ class ContentSeederTest {
     @Test
     void shouldInsertNothingWhenRunASecondTimeOnTheRealStarterContent() {
         FakeDb db = new FakeDb();
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards);
 
         Result first = seeder.upsert();
         Result second = seeder.upsert();
 
         int expectedQuestions = StarterContent.TOPICS.stream().mapToInt(t -> t.questions().size()).sum();
         assertThat(first).isEqualTo(new Result(StarterContent.COURSES.size(), StarterContent.TOPICS.size(),
-                expectedQuestions, 0, 0, 0));
-        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
+                expectedQuestions, 0, 0, 0, StarterFlashcards.CARDS.size(), 0));
+        assertThat(db.flashcardBySlug).hasSize(StarterFlashcards.CARDS.size());
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 0, 0));
         assertThat(db.questionsByTopic.values().stream().mapToInt(List::size).sum()).isEqualTo(expectedQuestions);
     }
 
@@ -252,13 +270,13 @@ class ContentSeederTest {
                 new StarterTopic("java", "java", "Java Basics", "Основы Java", "Core concepts", "Ключевые концепции",
                         List.of()),
                 new StarterTopic("java", "sql", "SQL", "SQL", "Queries", "Запросы", List.of()));
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, starter, List.of());
 
         Result first = seeder.upsert();
         Result second = seeder.upsert();
 
-        assertThat(first).isEqualTo(new Result(0, 0, 0, 1, 0, 0));
-        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
+        assertThat(first).isEqualTo(new Result(0, 0, 0, 1, 0, 0, 0, 0));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 0, 0));
         assertThat(unlinked.getCourse().getSlug()).isEqualTo("java");
         assertThat(linkedElsewhere.getCourse()).isSameAs(english);
         verify(topics, times(1)).save(unlinked);
@@ -277,13 +295,13 @@ class ContentSeederTest {
                         new QuestionOption("final", "финальный"),
                         new QuestionOption("abstract", null),
                         new QuestionOption("private", null))));
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, CUSTOM_STARTER);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, CUSTOM_STARTER, List.of());
 
         Result result = seeder.upsert();
 
         // course title + topic title + question prompt + option "static" + option "private"
         // (abstract has no Russian text)
-        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 5, 0));
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 5, 0, 0, 0));
         assertThat(java.getTitleRu()).isEqualTo("Java");
         assertThat(topic.getTitleRu()).isEqualTo("Основы Java");
         assertThat(topic.getDescriptionRu()).isEqualTo("Уже есть");
@@ -305,7 +323,7 @@ class ContentSeederTest {
             Topic topic = db.addTopic(new Topic(st.slug(), st.title(), st.description(), null, null));
             st.questions().forEach(sq -> db.addQuestion(topic, starterQuestionWithoutRussian(topic, sq)));
         }
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards);
 
         Result first = seeder.upsert();
         Result second = seeder.upsert();
@@ -317,7 +335,7 @@ class ContentSeederTest {
         assertThat(first.linksSet()).isEqualTo((int) linkedTopics);
         assertThat(first.russianFilled()).isPositive();
         assertThat(first.positionsSet()).isEqualTo(StarterContent.TOPICS.size());
-        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 0, 0));
         for (StarterTopic st : StarterContent.TOPICS) {
             Topic topic = db.topicBySlug.get(st.slug());
             assertThat(topic.getTitleRu()).isEqualTo(st.titleRu());
@@ -332,7 +350,7 @@ class ContentSeederTest {
     @Test
     void shouldSetPositionsFromStarterOrderOnInsert() {
         FakeDb db = new FakeDb();
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards);
 
         seeder.upsert();
 
@@ -358,13 +376,13 @@ class ContentSeederTest {
                 new StarterTopic("java", "java-streams", "Streams", "Стримы", "Streams API", "API стримов",
                         List.of()),
                 new StarterTopic(StarterContent.SHARED, "sql", "SQL", "SQL", "Queries", "Запросы", List.of()));
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, starter, List.of());
 
         Result first = seeder.upsert();
         Result second = seeder.upsert();
 
-        assertThat(first).isEqualTo(new Result(0, 0, 0, 0, 0, 2));
-        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
+        assertThat(first).isEqualTo(new Result(0, 0, 0, 0, 0, 2, 0, 0));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 0, 0));
         assertThat(missing.getPosition()).isEqualTo(0);
         assertThat(wrong.getPosition()).isEqualTo(1);
         assertThat(correct.getPosition()).isEqualTo(2);
@@ -389,11 +407,11 @@ class ContentSeederTest {
         Question custom = db.addQuestion(topic, new Question(topic, "A different question?", null, 0, "Custom.",
                 null, List.of(new QuestionOption("a", null), new QuestionOption("b", null))));
         Topic otherTopic = db.addTopic(new Topic("docker", "Docker", "Containers"));
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, CUSTOM_STARTER);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, CUSTOM_STARTER, List.of());
 
         Result result = seeder.upsert();
 
-        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 0, 0));
         assertThat(custom.getPromptRu()).isNull();
         assertThat(otherTopic.getCourse()).isNull();
         verify(topics, never()).save(any(Topic.class));
@@ -412,12 +430,12 @@ class ContentSeederTest {
                 List.of(new QuestionOption("static", null),
                         new QuestionOption("final", null),
                         new QuestionOption("abstract", null))));
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, CUSTOM_STARTER);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, CUSTOM_STARTER, List.of());
 
         Result result = seeder.upsert();
 
         // The question matches by prompt, so it is neither filled nor inserted a second time.
-        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 0, 0));
         assertThat(question.getPromptRu()).isNull();
         assertThat(question.getExplanationRu()).isNull();
         verify(questions, never()).save(any(Question.class));
@@ -428,11 +446,102 @@ class ContentSeederTest {
         new FakeDb();
         List<StarterTopic> starter = List.of(new StarterTopic("cobol", "cobol-basics", "COBOL", "COBOL",
                 "Old", "Старое", List.of()));
-        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, starter, List.of());
 
         assertThatThrownBy(seeder::upsert)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("cobol");
         verify(topics, never()).save(any(Topic.class));
+    }
+
+    // --- flashcards (ADR 0006) ---
+
+    private static final List<StarterFlashcard> CUSTOM_CARDS = List.of(
+            new StarterFlashcard("english-it", "to-deploy", "to deploy", "to release", "развернуть",
+                    "We deploy on Friday."),
+            new StarterFlashcard("english-it", "a-bug", "a bug", "a defect", "баг", "I found a bug."));
+
+    private ContentSeeder seederWithCards(List<StarterFlashcard> cards) {
+        return new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, List.of(), cards);
+    }
+
+    @Test
+    void shouldInsertFlashcardsWithCourseAndPositionOnceAndNothingOnTheSecondRun() {
+        FakeDb db = new FakeDb();
+        db.addCustomCourses();
+        ContentSeeder seeder = seederWithCards(CUSTOM_CARDS);
+
+        Result first = seeder.upsert();
+        Result second = seeder.upsert();
+
+        assertThat(first).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 2, 0));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 0, 0));
+        Flashcard deploy = db.flashcardBySlug.get("to-deploy");
+        assertThat(deploy.getCourse().getSlug()).isEqualTo("english-it");
+        assertThat(deploy.getPosition()).isZero();
+        assertThat(deploy.getTerm()).isEqualTo("to deploy");
+        assertThat(deploy.meaning(Lang.RU)).isEqualTo("развернуть");
+        assertThat(deploy.getExample()).isEqualTo("We deploy on Friday.");
+        assertThat(db.flashcardBySlug.get("a-bug").getPosition()).isEqualTo(1);
+        verify(flashcards, times(2)).save(any(Flashcard.class));
+    }
+
+    @Test
+    void shouldFillMissingRussianMeaningAndFixPositionButNeverOverwriteFlashcardTexts() {
+        FakeDb db = new FakeDb();
+        Course english = db.addCourse(new Course("english-it", "English for IT", "Английский для IT",
+                CourseKind.LANGUAGE, 1));
+        db.addCourse(new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0));
+        // Edited by hand: own English texts, no Russian meaning, no position.
+        Flashcard edited = db.addFlashcard(new Flashcard("to-deploy", english, "to deploy (v.)", "my meaning",
+                null, "My example.", null));
+        // Own Russian meaning and a wrong position.
+        Flashcard misplaced = db.addFlashcard(new Flashcard("a-bug", english, "a bug", "a defect", "своё",
+                "I found a bug.", 5));
+        ContentSeeder seeder = seederWithCards(CUSTOM_CARDS);
+
+        Result first = seeder.upsert();
+        Result second = seeder.upsert();
+
+        assertThat(first).isEqualTo(new Result(0, 0, 0, 0, 1, 0, 0, 2));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 0, 0));
+        assertThat(edited.getMeaningRu()).isEqualTo("развернуть");
+        assertThat(edited.getTerm()).isEqualTo("to deploy (v.)");
+        assertThat(edited.getMeaning()).isEqualTo("my meaning");
+        assertThat(edited.getExample()).isEqualTo("My example.");
+        assertThat(edited.getPosition()).isZero();
+        assertThat(misplaced.getMeaningRu()).isEqualTo("своё");
+        assertThat(misplaced.getPosition()).isEqualTo(1);
+        verify(flashcards, times(1)).save(edited);
+        verify(flashcards, times(1)).save(misplaced);
+    }
+
+    @Test
+    void shouldNotTouchFlashcardsThatAreNotStarterContent() {
+        FakeDb db = new FakeDb();
+        db.addCustomCourses();
+        Course english = db.courseBySlug.get("english-it");
+        Flashcard custom = db.addFlashcard(new Flashcard("a-sprint", english, "a sprint", "an iteration", null,
+                "The sprint ends today.", null));
+        ContentSeeder seeder = seederWithCards(List.of());
+
+        Result result = seeder.upsert();
+
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0, 0, 0, 0));
+        assertThat(custom.getPosition()).isNull();
+        assertThat(custom.getMeaningRu()).isNull();
+        verify(flashcards, never()).save(any(Flashcard.class));
+    }
+
+    @Test
+    void shouldFailWhenAStarterFlashcardRefersToAnUnknownCourse() {
+        new FakeDb();
+        ContentSeeder seeder = seederWithCards(List.of(
+                new StarterFlashcard("english", "a-typo", "a typo", "a small mistake", "опечатка", "A typo.")));
+
+        assertThatThrownBy(seeder::upsert)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("a-typo");
+        verify(flashcards, never()).save(any(Flashcard.class));
     }
 }

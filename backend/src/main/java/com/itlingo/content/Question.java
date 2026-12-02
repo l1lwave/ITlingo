@@ -70,6 +70,8 @@ public class Question {
     }
 
     public Long getId() { return id; }
+    /** Lazy: use inside a transaction. */
+    public Topic getTopic() { return topic; }
     public String getPrompt() { return prompt; }
     public String getPromptRu() { return promptRu; }
     public int getCorrectIndex() { return correctIndex; }
