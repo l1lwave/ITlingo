@@ -60,7 +60,7 @@ Input: the integration branch (normally `develop`).
    - `cd frontend && npm run build`
    - `scripts/smoke-backend.sh <checkout>` (run from the repository root, pointing at the checkout being
      built)
-   - `node scripts/visual-check.mjs <checkout>` (after `npm ci` above), then glance through all 18
+   - `node scripts/visual-check.mjs <checkout>` (after `npm ci` above), then glance through all 24
      screenshots for anything visibly broken
 3. Report: PASS or FAIL; for each step the command, result, and test counts; on failure the first 30
    relevant error lines and the likely owner (from `git log --oneline -- <file>`).

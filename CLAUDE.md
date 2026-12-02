@@ -44,7 +44,7 @@ API (port 8081; the Vite dev server proxies `/api` to it):
   checkout's frontend, starts its backend on port 8091 with the `itlingo_smoke` database, serves the
   build on port 5175, registers a throwaway user and walks the main screens in RU and EN in headless
   Chrome at 390×844 (login, path, profile, quiz, correct and wrong answer, lesson complete, streak, path
-  after the lesson). Saves 18 numbered PNG screenshots and prints their paths; prints `VISUAL OK` or
+  after the lesson, Practice, review of mistakes, flashcards). Saves 24 numbered PNG screenshots and prints their paths; prints `VISUAL OK` or
   `VISUAL FAIL` (console errors, uncaught exceptions, 5xx API calls, horizontal overflow, or a broken
   flow). Needs `npm ci` done in the checkout. Run one visual check at a time (fixed ports).
 - Backend tests: JUnit 5 + Mockito + `@WebMvcTest`, no database needed. There is no frontend test

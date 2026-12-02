@@ -233,6 +233,11 @@ try {
     await go('/topics/java');
     await evaluate(pickOption(0)); await sleep(200);
     await evaluate(clickLastButton); await sleep(1500); await shot(`quiz-wrong-${lang}`);
+
+    // Practice area (ADR 0006): the wrong java answer above is now a mistake to review.
+    await go('/practice'); await shot(`practice-${lang}`);
+    await go('/practice/mistakes'); await shot(`mistakes-${lang}`);
+    await go('/practice/cards'); await shot(`cards-${lang}`);
   }
 } catch (e) {
   failed = true;
