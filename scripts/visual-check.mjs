@@ -104,8 +104,10 @@ backend.stderr.on('data', (d) => backendLog.push(d.toString()));
 const started = await (async () => {
   for (let i = 0; i < 150; i++) {
     const log = backendLog.join('');
-    if (/Started .* in .* seconds/.test(log)) return true;
+    // Failures first: the content seeder runs after Spring logs "Started", so its crash comes later.
     if (/APPLICATION FAILED|Application run failed|BUILD FAILURE/.test(log) || backend.exitCode !== null) return false;
+    // Ready only after the seeder's summary line, so no request races the seeding transaction.
+    if (/Started .* in .* seconds/.test(log) && /Content seeder:/.test(log)) return true;
     await sleep(1000);
   }
   return false;

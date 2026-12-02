@@ -47,10 +47,13 @@ trap stop_app EXIT
 started=no
 reason="did not start within ${timeout_s}s"
 for _ in $(seq 1 "$timeout_s"); do
-  if grep -q "Started .* in .* seconds" "$log"; then started=yes; break; fi
+  # Failures first: command-line runners (the content seeder) run AFTER Spring logs "Started", so a
+  # seeder crash appears after that line.
   if grep -q -E "APPLICATION FAILED|Application run failed|BUILD FAILURE" "$log"; then
     reason="failed during startup"; break
   fi
+  # Ready only when the app has started AND the seeder has finished (it always logs one summary line).
+  if grep -q "Started .* in .* seconds" "$log" && grep -q "Content seeder:" "$log"; then started=yes; break; fi
   if ! kill -0 "$mvn_pid" 2>/dev/null; then reason="Maven exited before the application started"; break; fi
   sleep 1
 done
