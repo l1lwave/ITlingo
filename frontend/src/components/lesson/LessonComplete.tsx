@@ -3,13 +3,17 @@ import { Byte, BoltIcon, ClockIcon, TargetIcon } from '../mascot';
 import './lesson.css';
 
 // Client-side lesson statistics (ADR 0004). accuracy is a whole percent; seconds is the time
-// from the first question shown to the last answer.
-export type LessonSummary = { xp: number; accuracy: number; seconds: number };
+// from the first question shown to the last answer. correctFirst of total questions were right on
+// their first check.
+export type LessonSummary = { xp: number; accuracy: number; seconds: number; correctFirst: number; total: number };
 
 type Props = {
   topic: string;
   summary: LessonSummary;
   onContinue: () => void;
+  // Overrides of the default title and subtitle (e.g. a mistakes session, ADR 0006).
+  title?: string;
+  subtitle?: string;
 };
 
 // Confetti pieces are static; the CSS places and colours them by position (see lesson.css).
@@ -22,7 +26,7 @@ function formatTime(totalSeconds: number): string {
 }
 
 // Mock screen 4: the lesson is finished.
-export default function LessonComplete({ topic, summary, onContinue }: Props) {
+export default function LessonComplete({ topic, summary, onContinue, title, subtitle }: Props) {
   const { t } = useI18n();
 
   return (
@@ -35,8 +39,8 @@ export default function LessonComplete({ topic, summary, onContinue }: Props) {
         </div>
         <Byte mood="joy" size={200} animated className="lesson-byte" />
       </div>
-      <h1 className="lesson-title">{t('complete.title')}</h1>
-      <p className="lesson-subtitle">{t('complete.subtitle', { topic })}</p>
+      <h1 className="lesson-title">{title ?? t('complete.title')}</h1>
+      <p className="lesson-subtitle">{subtitle ?? t('complete.subtitle', { topic })}</p>
 
       <dl className="lesson-stats">
         <div className="lesson-stat is-gold">

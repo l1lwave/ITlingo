@@ -11,6 +11,8 @@ export type Topic = { slug: string; title: string; description: string };
 // PROGRAMMING courses are programming languages; LANGUAGE is English for IT (ADR 0005).
 export type Course = { slug: string; title: string; kind: 'PROGRAMMING' | 'LANGUAGE' };
 export type Question = { id: number; prompt: string; options: string[] };
+// A question whose latest attempt by the user was wrong (ADR 0006); never includes the correct answer.
+export type MistakeQuestion = Question & { topicSlug: string };
 export type AnswerResult = {
   correct: boolean;
   correctIndex: number;
@@ -83,6 +85,13 @@ export const api = {
     request<AnswerResult>(
       `/api/answers?${langQuery(lang)}`,
       { method: 'POST', body: JSON.stringify({ questionId, selectedIndex }) },
+      token,
+    ),
+  // Oldest mistake first, at most 20. Without a course, mistakes from all topics.
+  mistakes: (token: string, lang: Lang = 'en', course?: string) =>
+    request<MistakeQuestion[]>(
+      `/api/me/mistakes?${langQuery(lang)}${course ? `&course=${encodeURIComponent(course)}` : ''}`,
+      {},
       token,
     ),
   stats: (token: string) => request<Stats>('/api/me/stats', {}, token),

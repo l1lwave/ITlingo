@@ -89,6 +89,12 @@ const en = {
   'streak.title': { one: '{n} day streak!', other: '{n} day streak!' },
   'streak.hint': 'Come back tomorrow to keep your streak.',
   'streak.continue': 'Continue',
+
+  'mistakes.emptyTitle': 'No mistakes!',
+  'mistakes.emptyHint': 'Answer questions on the path — your mistakes will show up here.',
+  'mistakes.backToPractice': 'Back to practice',
+  'mistakes.completeTitle': 'Mistakes reviewed!',
+  'mistakes.completeSubtitle': 'Fixed: {fixed} of {total}',
 } as const satisfies Record<string, string | EnPlural>;
 
 export type MessageKey = keyof typeof en;
