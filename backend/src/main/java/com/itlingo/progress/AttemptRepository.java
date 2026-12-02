@@ -11,4 +11,13 @@ public interface AttemptRepository extends JpaRepository<Attempt, Long> {
 
     @Query("select distinct a.questionId from Attempt a where a.userId = :userId and a.correct = true")
     List<Long> findCorrectlyAnsweredQuestionIds(@Param("userId") String userId);
+
+    /**
+     * Every attempt of the user as a small projection, in one query. ProgressService reduces it to the
+     * latest attempt per question; a user's history is small (one row per answer), so this is cheaper to
+     * keep correct and testable than a correlated "latest per group" subquery.
+     */
+    @Query("select new com.itlingo.progress.AttemptOutcome(a.id, a.questionId, a.correct, a.answeredAt) "
+            + "from Attempt a where a.userId = :userId")
+    List<AttemptOutcome> findOutcomesByUserId(@Param("userId") String userId);
 }

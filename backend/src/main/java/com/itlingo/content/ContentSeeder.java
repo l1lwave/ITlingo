@@ -3,6 +3,7 @@ package com.itlingo.content;
 import com.itlingo.content.StarterContent.StarterCourse;
 import com.itlingo.content.StarterContent.StarterQuestion;
 import com.itlingo.content.StarterContent.StarterTopic;
+import com.itlingo.content.StarterFlashcards.StarterFlashcard;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
  *       is never changed);</li>
  *   <li>Russian fields that are still null on starter rows are filled;</li>
  *   <li>the position (learning order) of every starter topic is its index in the starter topic list; it is
- *       set on insert and updated on existing starter topics when it is null or differs (plan O1).</li>
+ *       set on insert and updated on existing starter topics when it is null or differs (plan O1);</li>
+ *   <li>missing flashcards (by slug) are inserted with their course; a missing Russian meaning is filled and
+ *       the position (index in {@link StarterFlashcards#CARDS}) is set when null or different (ADR 0006).
+ *       The course of an existing card is never changed.</li>
  * </ul>
  * Nothing is deleted, no text is ever overwritten, and rows that are not starter content are never
  * touched. A second run changes nothing.
@@ -36,24 +40,31 @@ public class ContentSeeder implements CommandLineRunner {
     private final CourseRepository courses;
     private final TopicRepository topics;
     private final QuestionRepository questions;
+    private final FlashcardRepository flashcards;
     private final List<StarterCourse> starterCourses;
     private final List<StarterTopic> starterTopics;
+    private final List<StarterFlashcard> starterFlashcards;
 
     // @Autowired is required: with two constructors Spring cannot choose one on its own and would
     // fall back to a (missing) no-arg constructor. Covered by ContentSeederContextTest.
     @Autowired
-    public ContentSeeder(CourseRepository courses, TopicRepository topics, QuestionRepository questions) {
-        this(courses, topics, questions, StarterContent.COURSES, StarterContent.TOPICS);
+    public ContentSeeder(CourseRepository courses, TopicRepository topics, QuestionRepository questions,
+                         FlashcardRepository flashcards) {
+        this(courses, topics, questions, flashcards, StarterContent.COURSES, StarterContent.TOPICS,
+                StarterFlashcards.CARDS);
     }
 
     /** Lets tests supply their own starter data. */
     ContentSeeder(CourseRepository courses, TopicRepository topics, QuestionRepository questions,
-                  List<StarterCourse> starterCourses, List<StarterTopic> starterTopics) {
+                  FlashcardRepository flashcards, List<StarterCourse> starterCourses,
+                  List<StarterTopic> starterTopics, List<StarterFlashcard> starterFlashcards) {
         this.courses = courses;
         this.topics = topics;
         this.questions = questions;
+        this.flashcards = flashcards;
         this.starterCourses = starterCourses;
         this.starterTopics = starterTopics;
+        this.starterFlashcards = starterFlashcards;
     }
 
     // One transaction for the whole upsert: either the database gets all of the starter content or,
@@ -62,18 +73,21 @@ public class ContentSeeder implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         Result r = upsert();
-        log.info("Content seeder: inserted {} courses, {} topics, {} questions; set {} topic course links; "
-                        + "filled {} Russian fields; set {} topic positions",
-                r.coursesInserted(), r.topicsInserted(), r.questionsInserted(), r.linksSet(), r.russianFilled(),
-                r.positionsSet());
+        log.info("Content seeder: inserted {} courses, {} topics, {} questions, {} flashcards; "
+                        + "set {} topic course links; filled {} Russian fields; set {} topic positions, "
+                        + "{} flashcard positions",
+                r.coursesInserted(), r.topicsInserted(), r.questionsInserted(), r.flashcardsInserted(),
+                r.linksSet(), r.russianFilled(), r.positionsSet(), r.flashcardPositionsSet());
     }
 
     /**
      * Counts of what one run changed. {@code positionsSet} counts existing topics whose position was set or
      * corrected; inserted topics get their position on insert and are counted in {@code topicsInserted}.
+     * {@code flashcardPositionsSet} is the same for existing flashcards. {@code russianFilled} counts the
+     * Russian fields filled on courses, topics, questions and flashcards.
      */
     record Result(int coursesInserted, int topicsInserted, int questionsInserted, int linksSet,
-                  int russianFilled, int positionsSet) {
+                  int russianFilled, int positionsSet, int flashcardsInserted, int flashcardPositionsSet) {
     }
 
     /**
@@ -148,8 +162,35 @@ public class ContentSeeder implements CommandLineRunner {
                 }
             }
         }
+
+        int flashcardsInserted = 0;
+        int flashcardPositionsSet = 0;
+        for (int position = 0; position < starterFlashcards.size(); position++) {
+            StarterFlashcard sf = starterFlashcards.get(position);
+            Course course = courseBySlug.get(sf.course());
+            if (course == null) {
+                // A typo in StarterFlashcards; fail loudly like for topics.
+                throw new IllegalStateException("Starter flashcard " + sf.slug()
+                        + " refers to unknown starter course " + sf.course());
+            }
+            Flashcard card = flashcards.findBySlug(sf.slug()).orElse(null);
+            if (card == null) {
+                flashcards.save(new Flashcard(sf.slug(), course, sf.term(), sf.meaning(), sf.meaningRu(),
+                        sf.example(), position));
+                flashcardsInserted++;
+                continue;
+            }
+            int filled = card.fillMissingRussian(sf.meaningRu());
+            boolean positioned = card.updatePosition(position);
+            if (filled > 0 || positioned) {
+                flashcards.save(card);
+            }
+            russianFilled += filled;
+            flashcardPositionsSet += positioned ? 1 : 0;
+        }
+
         return new Result(coursesInserted, topicsInserted, questionsInserted, linksSet, russianFilled,
-                positionsSet);
+                positionsSet, flashcardsInserted, flashcardPositionsSet);
     }
 
     private static Question newQuestion(Topic topic, StarterQuestion sq) {

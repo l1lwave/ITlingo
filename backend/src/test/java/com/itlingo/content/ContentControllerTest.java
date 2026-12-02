@@ -1,5 +1,6 @@
 package com.itlingo.content;
 
+import com.itlingo.content.ContentService.FlashcardView;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -216,6 +217,58 @@ class ContentControllerTest {
     void shouldNotPermitAnonymousWritesToCourses() throws Exception {
         // Only GET is public; any other method needs a token (403 for anonymous, see known debt).
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/courses"))
+                .andExpect(status().isForbidden());
+    }
+
+    // --- flashcards (ADR 0006): public GET ---
+
+    @Test
+    void shouldReturnFlashcardsWithoutATokenInRussian() throws Exception {
+        when(contentService.listFlashcards(Lang.RU, "english-it")).thenReturn(Optional.of(List.of(
+                new FlashcardView("to-deploy", "to deploy", "развернуть", "We deploy on Friday."),
+                new FlashcardView("a-bug", "a bug", "баг", "I found a bug."))));
+
+        mockMvc.perform(get("/api/flashcards").param("lang", "ru").param("course", "english-it"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].slug").value("to-deploy"))
+                .andExpect(jsonPath("$[0].term").value("to deploy"))
+                .andExpect(jsonPath("$[0].meaning").value("развернуть"))
+                .andExpect(jsonPath("$[0].example").value("We deploy on Friday."))
+                .andExpect(jsonPath("$[1].slug").value("a-bug"));
+    }
+
+    @Test
+    void shouldDefaultFlashcardsToEnglishAndTrimTheCourse() throws Exception {
+        when(contentService.listFlashcards(Lang.EN, "english-it")).thenReturn(Optional.of(List.of()));
+
+        mockMvc.perform(get("/api/flashcards").param("course", " english-it "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        verify(contentService).listFlashcards(Lang.EN, "english-it");
+    }
+
+    @Test
+    void shouldReturn404WhenFlashcardCourseIsUnknown() throws Exception {
+        when(contentService.listFlashcards(Lang.EN, "cobol")).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/flashcards").param("course", "cobol"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturn400WhenFlashcardCourseIsMissingOrBlank() throws Exception {
+        mockMvc.perform(get("/api/flashcards"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/flashcards").param("course", "  "))
+                .andExpect(status().isBadRequest());
+        verify(contentService, never()).listFlashcards(any(Lang.class), anyString());
+    }
+
+    @Test
+    void shouldNotPermitAnonymousWritesToFlashcards() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/flashcards")
+                        .param("course", "english-it"))
                 .andExpect(status().isForbidden());
     }
 }

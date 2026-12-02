@@ -1,5 +1,8 @@
 package com.itlingo.content;
 
+import static org.mockito.ArgumentMatchers.any;
+import com.itlingo.content.ContentService.FlashcardView;
+import com.itlingo.content.ContentService.TopicQuestionView;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -35,12 +38,15 @@ class ContentServiceTest {
     @Mock
     private QuestionRepository questions;
 
+    @Mock
+    private FlashcardRepository flashcards;
+
     private ContentService service;
 
     // Created per test, so no state is shared between tests.
     @BeforeEach
     void setUp() {
-        service = new ContentService(courses, topics, questions);
+        service = new ContentService(courses, topics, questions, flashcards);
     }
 
     private static Question question(long id, Topic topic) {
@@ -329,5 +335,126 @@ class ContentServiceTest {
 
         assertThat(service.listTopics(Lang.EN, "english-it").orElseThrow()).extracting(TopicView::slug)
                 .containsExactly("it-vocabulary", "it-teamwork", "interview-english");
+    }
+
+    // --- question scope and questions with topic (mistakes, ADR 0006) ---
+
+    @Test
+    void shouldReturnEveryQuestionIdWhenScopeHasNoCourse() {
+        when(questions.findAllIds()).thenReturn(List.of(1L, 2L, 3L));
+
+        assertThat(service.questionIdsInScope(null)).contains(List.of(1L, 2L, 3L));
+        verify(courses, never()).findBySlug(anyString());
+    }
+
+    @Test
+    void shouldScopeQuestionIdsToOwnAndSharedTopicsOfAProgrammingCourse() {
+        Course java = new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0);
+        when(courses.findBySlug("java")).thenReturn(Optional.of(java));
+        when(topics.findByCourseSlug("java")).thenReturn(List.of(topic("java", "Java Basics", java, 0)));
+        when(topics.findByCourseIsNull()).thenReturn(List.of(topic("git", "Git", null, 3)));
+        when(questions.findIdsByTopicSlugIn(List.of("java", "git"))).thenReturn(List.of(4L, 9L));
+
+        assertThat(service.questionIdsInScope("java")).contains(List.of(4L, 9L));
+    }
+
+    @Test
+    void shouldScopeQuestionIdsToOwnTopicsOnlyOfALanguageCourse() {
+        Course english = new Course("english-it", "English for IT", null, CourseKind.LANGUAGE, 3);
+        when(courses.findBySlug("english-it")).thenReturn(Optional.of(english));
+        when(topics.findByCourseSlug("english-it"))
+                .thenReturn(List.of(topic("it-vocabulary", "Core IT Vocabulary", english, 8)));
+        when(questions.findIdsByTopicSlugIn(List.of("it-vocabulary"))).thenReturn(List.of(20L));
+
+        assertThat(service.questionIdsInScope("english-it")).contains(List.of(20L));
+        verify(topics, never()).findByCourseIsNull();
+    }
+
+    @Test
+    void shouldReturnEmptyScopeForUnknownCourseAndPresentEmptyListForCourseWithoutTopics() {
+        when(courses.findBySlug("cobol")).thenReturn(Optional.empty());
+        when(courses.findBySlug("english-it"))
+                .thenReturn(Optional.of(new Course("english-it", "English", null, CourseKind.LANGUAGE, 3)));
+        when(topics.findByCourseSlug("english-it")).thenReturn(List.of());
+
+        assertThat(service.questionIdsInScope("cobol")).isEmpty();
+        assertThat(service.questionIdsInScope("english-it")).contains(List.of());
+        verify(questions, never()).findIdsByTopicSlugIn(any());
+    }
+
+    @Test
+    void shouldListQuestionsWithTopicInTheGivenIdOrderLocalizedAndSkipUnknownIds() {
+        Topic java = new Topic("java", "Java Basics", "Core");
+        Topic git = new Topic("git", "Git", "VCS");
+        when(questions.findWithTopicByIdIn(List.of(9L, 404L, 7L)))
+                .thenReturn(List.of(question(7L, java), question(9L, git)));
+
+        List<TopicQuestionView> result = service.listQuestionsWithTopic(List.of(9L, 404L, 7L), Lang.RU);
+
+        assertThat(result).containsExactly(
+                new TopicQuestionView(9L, "Какое слово?", List.of("статический", "финальный", "abstract"), "git"),
+                new TopicQuestionView(7L, "Какое слово?", List.of("статический", "финальный", "abstract"), "java"));
+    }
+
+    @Test
+    void shouldNotQueryWhenNoQuestionIdsAreGiven() {
+        assertThat(service.listQuestionsWithTopic(List.of(), Lang.EN)).isEmpty();
+        verify(questions, never()).findWithTopicByIdIn(any());
+    }
+
+    @Test
+    void shouldNotExposeCorrectIndexOrExplanationInTopicQuestionView() {
+        assertThat(Arrays.stream(TopicQuestionView.class.getRecordComponents()).map(RecordComponent::getName))
+                .containsExactly("id", "prompt", "options", "topicSlug");
+    }
+
+    // --- flashcards (ADR 0006) ---
+
+    private static Flashcard card(String slug, Course course, String meaningRu, Integer position) {
+        return new Flashcard(slug, course, "term " + slug, "meaning " + slug, meaningRu, "example " + slug,
+                position);
+    }
+
+    @Test
+    void shouldListFlashcardsByPositionNullsLastThenSlugWithRussianMeaningAndEnglishFallback() {
+        Course english = new Course("english-it", "English for IT", null, CourseKind.LANGUAGE, 3);
+        when(courses.findBySlug("english-it")).thenReturn(Optional.of(english));
+        when(flashcards.findByCourseSlug("english-it")).thenReturn(List.of(
+                card("z-custom", english, null, null),
+                card("a-bug", english, "баг", 1),
+                card("a-custom", english, " ", null),
+                card("to-deploy", english, "развернуть", 0)));
+
+        List<FlashcardView> result = service.listFlashcards(Lang.RU, "english-it").orElseThrow();
+
+        assertThat(result).extracting(FlashcardView::slug)
+                .containsExactly("to-deploy", "a-bug", "a-custom", "z-custom");
+        assertThat(result.get(0)).isEqualTo(
+                new FlashcardView("to-deploy", "term to-deploy", "развернуть", "example to-deploy"));
+        // Blank and missing Russian fall back to English; term and example are always English.
+        assertThat(result.get(2).meaning()).isEqualTo("meaning a-custom");
+        assertThat(result.get(3).meaning()).isEqualTo("meaning z-custom");
+    }
+
+    @Test
+    void shouldListFlashcardsWithEnglishMeaningWhenLangIsEn() {
+        Course english = new Course("english-it", "English for IT", null, CourseKind.LANGUAGE, 3);
+        when(courses.findBySlug("english-it")).thenReturn(Optional.of(english));
+        when(flashcards.findByCourseSlug("english-it")).thenReturn(List.of(card("a-bug", english, "баг", 0)));
+
+        assertThat(service.listFlashcards(Lang.EN, "english-it").orElseThrow())
+                .containsExactly(new FlashcardView("a-bug", "term a-bug", "meaning a-bug", "example a-bug"));
+    }
+
+    @Test
+    void shouldReturnEmptyOptionalForUnknownCourseAndEmptyListForCourseWithoutCards() {
+        when(courses.findBySlug("cobol")).thenReturn(Optional.empty());
+        when(courses.findBySlug("java"))
+                .thenReturn(Optional.of(new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0)));
+        when(flashcards.findByCourseSlug("java")).thenReturn(List.of());
+
+        assertThat(service.listFlashcards(Lang.EN, "cobol")).isEmpty();
+        assertThat(service.listFlashcards(Lang.EN, "java")).contains(List.of());
+        verify(flashcards, never()).findByCourseSlug("cobol");
     }
 }
