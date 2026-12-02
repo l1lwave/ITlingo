@@ -36,6 +36,12 @@ const ru: RussianMessages = {
   'topics.streakLabel': 'Серия: {days} дн.',
   'topics.xpLabel': 'Опыт: {xp} XP',
 
+  'course.switcherLabel': 'Курс: {course}',
+  'course.sheetTitle': 'Выберите курс',
+  'course.groupProgramming': 'Языки программирования',
+  'course.groupLanguage': 'Английский для IT',
+  'course.close': 'Закрыть',
+
   'quiz.loading': 'Загрузка…',
   'quiz.closeLesson': 'Закрыть урок',
   'quiz.progressLabel': 'Вопрос {current} из {total}',

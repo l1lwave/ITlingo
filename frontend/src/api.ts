@@ -8,6 +8,8 @@ export type Session = {
 };
 
 export type Topic = { slug: string; title: string; description: string };
+// PROGRAMMING courses are programming languages; LANGUAGE is English for IT (ADR 0005).
+export type Course = { slug: string; title: string; kind: 'PROGRAMMING' | 'LANGUAGE' };
 export type Question = { id: number; prompt: string; options: string[] };
 export type AnswerResult = {
   correct: boolean;
@@ -71,7 +73,10 @@ export const api = {
   login: (email: string, password: string) =>
     request<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   // Content endpoints take the interface language; the backend falls back to English.
-  topics: (lang: Lang = 'en') => request<Topic[]>(`/api/topics?${langQuery(lang)}`),
+  courses: (lang: Lang = 'en') => request<Course[]>(`/api/courses?${langQuery(lang)}`),
+  // Without a course the backend returns all topics; with one, only that course's topics.
+  topics: (lang: Lang = 'en', course?: string) =>
+    request<Topic[]>(`/api/topics?${langQuery(lang)}${course ? `&course=${encodeURIComponent(course)}` : ''}`),
   questions: (slug: string, lang: Lang = 'en') =>
     request<Question[]>(`/api/topics/${encodeURIComponent(slug)}/questions?${langQuery(lang)}`),
   answer: (token: string, questionId: number, selectedIndex: number, lang: Lang = 'en') =>

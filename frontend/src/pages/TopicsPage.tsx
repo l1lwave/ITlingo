@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type Session, type Topic, type TopicProgress } from '../api';
 import { useI18n, type Translate } from '../i18n';
+import { useCourse } from '../components/course';
 import { Byte, CheckIcon, CodeIcon } from '../components/mascot';
 import './path.css';
 
@@ -49,16 +50,24 @@ function nodeLabel(t: Translate, node: PathNode): string {
 // Topic path (mock screen 1): a banner for the current topic, then one round node per topic.
 export default function TopicsPage({ session }: Props) {
   const { lang, t } = useI18n();
-  const [nodes, setNodes] = useState<PathNode[]>([]);
+  const { course } = useCourse();
+  const courseSlug = course?.slug;
+  // Nodes are tagged with the language and course they were loaded for, so a previous
+  // course's path is never shown while the new one loads.
+  const requestKey = `${lang}:${courseSlug ?? ''}`;
+  const [loaded, setLoaded] = useState<{ key: string; nodes: PathNode[] } | null>(null);
+  const nodes = loaded?.key === requestKey ? loaded.nodes : [];
   const [error, setError] = useState<string | null>(null);
 
-  // Topics depend on the language, progress on the session; a stale response is ignored.
+  // Topics depend on the language and the chosen course, progress on the session; a stale response
+  // is ignored. Progress is joined only with the listed topics (buildPath), so other topics are hidden.
   useEffect(() => {
+    if (!courseSlug) return;
     let cancelled = false;
-    Promise.all([api.topics(lang), api.progress(session.token)])
+    Promise.all([api.topics(lang, courseSlug), api.progress(session.token)])
       .then(([topics, progress]) => {
         if (cancelled) return;
-        setNodes(buildPath(topics, progress));
+        setLoaded({ key: `${lang}:${courseSlug}`, nodes: buildPath(topics, progress) });
         setError(null);
       })
       .catch((e: Error) => {
@@ -67,7 +76,7 @@ export default function TopicsPage({ session }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lang, session.token]);
+  }, [lang, courseSlug, session.token]);
 
   const currentIndex = nodes.findIndex((node) => node.state !== 'done');
   const current = currentIndex >= 0 ? nodes[currentIndex] : null;

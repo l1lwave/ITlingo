@@ -1,10 +1,11 @@
 import { useI18n } from '../../i18n';
+import { CourseSwitcher } from '../course';
 import { BoltIcon, FlameIcon } from '../mascot';
 import { useStats } from './statsContext';
 
 const EMPTY = '–';
 
-// Streak and XP at the top of the signed-in screens (mock screen 1, stats row).
+// Top of the signed-in screens: course switcher on the left (ADR 0005), streak and XP on the right.
 export default function TopStats() {
   const { t } = useI18n();
   const { stats } = useStats();
@@ -14,14 +15,17 @@ export default function TopStats() {
   return (
     <header className="top-stats">
       <div className="top-stats-inner">
-        <span className="stat-chip stat-chip-streak" role="img" aria-label={t('topics.streakLabel', { days: streak })}>
-          <FlameIcon size={22} />
-          {streak}
-        </span>
-        <span className="stat-chip stat-chip-xp" role="img" aria-label={t('topics.xpLabel', { xp })}>
-          <BoltIcon size={22} />
-          {xp}
-        </span>
+        <CourseSwitcher />
+        <div className="top-stats-values">
+          <span className="stat-chip stat-chip-streak" role="img" aria-label={t('topics.streakLabel', { days: streak })}>
+            <FlameIcon size={22} />
+            {streak}
+          </span>
+          <span className="stat-chip stat-chip-xp" role="img" aria-label={t('topics.xpLabel', { xp })}>
+            <BoltIcon size={22} />
+            {xp}
+          </span>
+        </div>
       </div>
     </header>
   );

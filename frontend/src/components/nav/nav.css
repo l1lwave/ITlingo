@@ -28,6 +28,14 @@
   padding: 0.5rem 1.25rem;
 }
 
+/* Streak and XP, grouped on the right of the stats row */
+
+.top-stats-values {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .stat-chip {
   display: inline-flex;
   align-items: center;
