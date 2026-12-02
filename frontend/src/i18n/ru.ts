@@ -87,6 +87,12 @@ const ru: RussianMessages = {
   'streak.title': { one: '{n} день подряд!', few: '{n} дня подряд!', many: '{n} дней подряд!' },
   'streak.hint': 'Заходите завтра, чтобы не потерять серию.',
   'streak.continue': 'Продолжить',
+
+  'mistakes.emptyTitle': 'Ошибок нет!',
+  'mistakes.emptyHint': 'Отвечайте на вопросы на пути — ошибки появятся здесь.',
+  'mistakes.backToPractice': 'К практике',
+  'mistakes.completeTitle': 'Ошибки разобраны!',
+  'mistakes.completeSubtitle': 'Исправлено: {fixed} из {total}',
 };
 
 export default ru;

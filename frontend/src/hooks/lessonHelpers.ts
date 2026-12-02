@@ -17,18 +17,24 @@ export function buildSummary(
   const end = lastAnsweredAt ?? start;
   return {
     xp,
+    correctFirst,
+    total: questions.length,
     accuracy: Math.round((correctFirst * 100) / questions.length),
     seconds: Math.round((end - start) / 1000),
   };
 }
 
 // Title of the topic for the completion screen. Until the topics of this language arrive, the
-// slug is shown; a stale response for the previous language is ignored.
-export function useTopicTitle(slug: string): string {
+// slug is shown; a stale response for the previous language is ignored. A session without a topic
+// (slug null, e.g. mistakes) fetches nothing and gets ''.
+export function useTopicTitle(slug: string | null): string {
   const { lang } = useI18n();
   const [topics, setTopics] = useState<{ lang: Lang; items: Topic[] } | null>(null);
 
+  const hasTopic = slug !== null;
+
   useEffect(() => {
+    if (!hasTopic) return;
     let cancelled = false;
     api.topics(lang)
       .then((items) => {
@@ -40,7 +46,8 @@ export function useTopicTitle(slug: string): string {
     return () => {
       cancelled = true;
     };
-  }, [lang]);
+  }, [lang, hasTopic]);
 
+  if (slug === null) return '';
   return topics?.lang === lang ? (topics.items.find((x) => x.slug === slug)?.title ?? slug) : slug;
 }

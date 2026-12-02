@@ -6,6 +6,10 @@ import { useStats } from '../components/nav';
 import { useI18n } from '../i18n';
 import { buildSummary, useTopicTitle } from './lessonHelpers';
 
+// Where the questions of a session come from (ADR 0006 point 3): one topic, or the user's
+// mistakes (in one course, or in all topics when course is not given).
+export type LessonSource = { kind: 'topic'; slug: string } | { kind: 'mistakes'; course?: string };
+
 export type LessonSession = {
   questions: Question[];
   current: Question;
@@ -16,7 +20,8 @@ export type LessonSession = {
   run: number; // correct answers in a row in this lesson (combo)
   submitting: boolean;
   error: string | null;
-  loading: boolean; // no questions of this topic yet
+  loading: boolean; // no questions of this source yet
+  empty: boolean; // mistakes source only: the fetched list is empty (a topic session never sets it)
   topicTitle: string;
   summary: LessonSummary | null; // set only when the lesson is finished
   streakShown: number | null; // set when the streak screen should be shown
@@ -27,14 +32,31 @@ export type LessonSession = {
   closeStreak: () => void;
 };
 
-// All state and logic of one lesson on the quiz page (T15 behaviour, ADR 0004 point 5).
-export function useLessonSession(slug: string, token: string): LessonSession {
+// Identity of a source: a different key is a new lesson. Topic and mistakes keys never collide.
+function sourceKey(source: LessonSource): string {
+  return source.kind === 'topic' ? `topic:${source.slug}` : `mistakes:${source.course ?? ''}`;
+}
+
+// Same ids in the same order: a language switch may then swap in the new texts.
+function sameIds(a: number[], b: Question[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i].id);
+}
+
+// All state and logic of one lesson on the quiz page (T15 behaviour, ADR 0004 point 5), for a
+// topic or for the mistakes list (ADR 0006 point 3).
+export function useLessonSession(source: LessonSource, token: string): LessonSession {
   const navigate = useNavigate();
   const { lang, t } = useI18n();
   const { stats, refreshStats } = useStats();
+  // Primitives, so effects depend on the source identity, not on the object passed by the caller.
+  const kind = source.kind;
+  const slug = source.kind === 'topic' ? source.slug : null;
+  const course = source.kind === 'mistakes' ? source.course : undefined;
+  const key = sourceKey(source);
+  const exitTo = kind === 'topic' ? '/' : '/practice';
   const topicTitle = useTopicTitle(slug);
-  // The list is tagged with its topic so a different topic never shows the previous questions.
-  const [loaded, setLoaded] = useState<{ slug: string; items: Question[] } | null>(null);
+  // The list is tagged with its source so a different source never shows the previous questions.
+  const [loaded, setLoaded] = useState<{ key: string; items: Question[] } | null>(null);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [result, setResult] = useState<AnswerResult | null>(null);
@@ -44,8 +66,8 @@ export function useLessonSession(slug: string, token: string): LessonSession {
   const [done, setDone] = useState(false);
   const [summary, setSummary] = useState<LessonSummary | null>(null);
   const [streakShown, setStreakShown] = useState<number | null>(null);
-  // Topic and length of the list on screen; decides whether the position can be kept on reload.
-  const shownRef = useRef<{ slug: string; count: number } | null>(null);
+  // Source, length and ids of the list on screen; decides whether the position can be kept on reload.
+  const shownRef = useRef<{ key: string; count: number; ids: number[] } | null>(null);
   // Lesson statistics (ADR 0004). Refs, not state: a mid-lesson language switch must not reset them.
   const startedAt = useRef<number | null>(null);
   const lastAnsweredAt = useRef<number | null>(null);
@@ -57,16 +79,16 @@ export function useLessonSession(slug: string, token: string): LessonSession {
   const pendingRefresh = useRef<Promise<void>>(Promise.resolve());
   const submittingRef = useRef(false);
   const finishingRef = useRef(false);
-  // Bumped on every topic change: answers and finishes from the old lesson are dropped.
+  // Bumped on every source change: answers and finishes from the old lesson are dropped.
   const lessonRef = useRef(0);
   const mountedRef = useRef(false);
   const panelButton = useRef<HTMLButtonElement>(null);
   const streakNow = stats?.streakDays ?? null;
 
-  const questions = loaded && loaded.slug === slug ? loaded.items : [];
+  const questions = loaded && loaded.key === key ? loaded.items : [];
   const current = questions[index];
 
-  // False after unmount or after the topic changed: late responses must not touch the screen.
+  // False after unmount or after the source changed: late responses must not touch the screen.
   const isCurrent = (generation: number) => mountedRef.current && generation === lessonRef.current;
 
   useEffect(() => {
@@ -76,7 +98,7 @@ export function useLessonSession(slug: string, token: string): LessonSession {
     };
   }, []);
 
-  // A different topic is a new lesson: drop the statistics, streak values and in-flight answers
+  // A different source is a new lesson: drop the statistics, streak values and in-flight answers
   // of the old one. Declared before the other effects so they see the reset.
   useEffect(() => {
     lessonRef.current += 1;
@@ -89,27 +111,29 @@ export function useLessonSession(slug: string, token: string): LessonSession {
     startStreak.current = null;
     afterStreak.current = null;
     pendingRefresh.current = Promise.resolve();
-  }, [slug]);
+  }, [key]);
 
   // Streak at the start of the lesson: the first stats seen before any answer.
   useEffect(() => {
     if (startStreak.current === null && firstCheck.current.size === 0 && streakNow !== null) {
       startStreak.current = streakNow;
     }
-  }, [streakNow, slug]);
+  }, [streakNow, key]);
 
-  // Reloads on topic or language change. The old list stays visible until the new one arrives.
+  // Topic source: reloads on topic or language change. The old list stays visible until the new one arrives.
   useEffect(() => {
+    if (slug === null) return;
     let cancelled = false;
+    const effectKey = sourceKey({ kind: 'topic', slug });
     api.questions(slug, lang)
       .then((next) => {
         if (cancelled) return;
         const shown = shownRef.current;
-        const topicChanged = shown === null || shown.slug !== slug;
+        const topicChanged = shown === null || shown.key !== effectKey;
         const samePosition = !topicChanged && shown.count === next.length;
-        shownRef.current = { slug, count: next.length };
+        shownRef.current = { key: effectKey, count: next.length, ids: next.map((q) => q.id) };
         if (startedAt.current === null) startedAt.current = Date.now(); // the first question is shown now
-        setLoaded({ slug, items: next });
+        setLoaded({ key: effectKey, items: next });
         setError(null);
         // Clearing the result makes the user re-check the answer in the new language.
         setResult(null);
@@ -134,6 +158,48 @@ export function useLessonSession(slug: string, token: string): LessonSession {
       cancelled = true;
     };
   }, [slug, lang]);
+
+  // Mistakes source (ADR 0006 point 3): the list is fetched when the session starts and stays fixed,
+  // so a question answered correctly is not removed mid-session. A language switch re-fetches; the
+  // new texts are used only if the same ids come back in the same order, otherwise the current list
+  // stays as it is (e.g. after some mistakes were fixed in this session).
+  useEffect(() => {
+    if (kind !== 'mistakes') return;
+    let cancelled = false;
+    const effectKey = sourceKey({ kind: 'mistakes', course });
+    api.mistakes(token, lang, course)
+      .then((next) => {
+        if (cancelled) return;
+        const shown = shownRef.current;
+        setError(null);
+        if (shown !== null && shown.key === effectKey) {
+          // Language switch: like a topic with the same position, swap texts and clear the result.
+          if (sameIds(shown.ids, next)) {
+            setLoaded({ key: effectKey, items: next });
+            setResult(null);
+          }
+          return;
+        }
+        // A new session: same resets as a topic change.
+        shownRef.current = { key: effectKey, count: next.length, ids: next.map((q) => q.id) };
+        if (startedAt.current === null) startedAt.current = Date.now(); // the first question is shown now
+        setLoaded({ key: effectKey, items: next });
+        setResult(null);
+        setRun(0);
+        setSummary(null);
+        setStreakShown(null);
+        setSubmitting(false);
+        setIndex(0);
+        setSelected(null);
+        setDone(false);
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, course, lang, token]);
 
   // After checking, focus moves to the panel's button.
   useEffect(() => {
@@ -182,7 +248,8 @@ export function useLessonSession(slug: string, token: string): LessonSession {
     setDone(true);
   };
 
-  // The streak screen appears only when this lesson raised the streak; otherwise back to the path.
+  // The streak screen appears only when this lesson raised the streak; otherwise back to the path
+  // (to Practice for a mistakes session).
   // Waits for the last refresh; if it failed, the streak from the shared stats is used.
   const finish = async () => {
     if (finishingRef.current) return;
@@ -194,14 +261,16 @@ export function useLessonSession(slug: string, token: string): LessonSession {
     const before = startStreak.current;
     const after = afterStreak.current ?? streakNow;
     if (before !== null && after !== null && after > before) setStreakShown(after);
-    else navigate('/');
+    else navigate(exitTo);
   };
 
-  const closeStreak = () => navigate('/');
+  const closeStreak = () => navigate(exitTo);
 
   return {
     questions, current, index, selected, setSelected, result, run, submitting, error,
-    loading: !questions.length, topicTitle, summary: done ? summary : null, streakShown,
+    loading: !questions.length,
+    empty: kind === 'mistakes' && loaded !== null && loaded.key === key && loaded.items.length === 0,
+    topicTitle, summary: done ? summary : null, streakShown,
     panelButton, check, next, finish, closeStreak,
   };
 }
