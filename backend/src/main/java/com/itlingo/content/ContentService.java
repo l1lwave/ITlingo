@@ -1,6 +1,7 @@
 package com.itlingo.content;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ContentService {
+
+    /**
+     * The one order used by every topic listing: position ascending (nulls last), then English title.
+     * Sorting in memory is fine: there are only a few dozen topics.
+     */
+    static final Comparator<Topic> LEARNING_ORDER = Comparator
+            .comparing(Topic::getPosition, Comparator.nullsLast(Comparator.<Integer>naturalOrder()))
+            .thenComparing(Topic::getTitle);
 
     private final CourseRepository courses;
     private final TopicRepository topics;
@@ -33,15 +42,15 @@ public class ContentService {
                 .toList();
     }
 
-    /** All topics of every course, ordered by English title (the path without a course filter). */
+    /** All topics of every course in {@link #LEARNING_ORDER} (the path without a course filter). */
     @Transactional(readOnly = true)
     public List<TopicView> listTopics(Lang lang) {
-        return toViews(topics.findAllByOrderByTitleAsc(), lang);
+        return toViews(allTopicsInOrder(), lang);
     }
 
     /**
-     * Topics shown on the path of one course (ADR 0005): the course's own topics by English title, then,
-     * for a PROGRAMMING course only, the shared topics (no course) by English title.
+     * Topics shown on the path of one course (ADR 0005): the course's own topics in {@link #LEARNING_ORDER},
+     * then, for a PROGRAMMING course only, the shared topics (no course) in the same order.
      *
      * @return empty when no course has this slug
      */
@@ -51,11 +60,19 @@ public class ContentService {
         if (course.isEmpty()) {
             return Optional.empty();
         }
-        List<Topic> shown = new ArrayList<>(topics.findByCourseSlugOrderByTitleAsc(courseSlug));
+        List<Topic> shown = new ArrayList<>(sorted(topics.findByCourseSlug(courseSlug)));
         if (course.get().getKind() == CourseKind.PROGRAMMING) {
-            shown.addAll(topics.findByCourseIsNullOrderByTitleAsc());
+            shown.addAll(sorted(topics.findByCourseIsNull()));
         }
         return Optional.of(toViews(shown, lang));
+    }
+
+    private List<Topic> allTopicsInOrder() {
+        return sorted(topics.findAll());
+    }
+
+    private static List<Topic> sorted(List<Topic> list) {
+        return list.stream().sorted(LEARNING_ORDER).toList();
     }
 
     private static List<TopicView> toViews(List<Topic> list, Lang lang) {
@@ -81,7 +98,7 @@ public class ContentService {
     @Transactional(readOnly = true)
     public LinkedHashMap<String, List<Long>> questionIdsByTopic() {
         LinkedHashMap<String, List<Long>> result = new LinkedHashMap<>();
-        for (Topic topic : topics.findAllByOrderByTitleAsc()) {
+        for (Topic topic : allTopicsInOrder()) {
             List<Long> ids = questions.findByTopicSlugOrderByIdAsc(topic.getSlug()).stream()
                     .map(Question::getId)
                     .toList();

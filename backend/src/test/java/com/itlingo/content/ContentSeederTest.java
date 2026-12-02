@@ -140,7 +140,7 @@ class ContentSeederTest {
 
         Result result = seeder.upsert();
 
-        assertThat(result).isEqualTo(new Result(2, 1, 1, 0, 0));
+        assertThat(result).isEqualTo(new Result(2, 1, 1, 0, 0, 0));
         ArgumentCaptor<Course> courseCaptor = ArgumentCaptor.forClass(Course.class);
         verify(courses, times(2)).save(courseCaptor.capture());
         assertThat(courseCaptor.getAllValues())
@@ -200,7 +200,7 @@ class ContentSeederTest {
         FakeDb db = new FakeDb();
         Course java = db.addCourse(new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0));
         Topic javaTopic = db.addTopic(new Topic("java", "Java Basics", "Core concepts", "Основы Java",
-                "Ключевые концепции", java));
+                "Ключевые концепции", java, 0));
         Question existing = db.addQuestion(javaTopic, keywordQuestionWithRussian(javaTopic));
         List<StarterTopic> starter = List.of(
                 new StarterTopic("java", "java", "Java Basics", "Основы Java", "Core concepts", "Ключевые концепции",
@@ -212,7 +212,7 @@ class ContentSeederTest {
         Result result = seeder.upsert();
 
         // english-it course; it-vocabulary topic; SECOND_QUESTION in java and in it-vocabulary.
-        assertThat(result).isEqualTo(new Result(1, 1, 2, 0, 0));
+        assertThat(result).isEqualTo(new Result(1, 1, 2, 0, 0, 0));
         assertThat(db.courseBySlug.get("english-it").getPosition()).isEqualTo(1);
         assertThat(db.topicBySlug.get("it-vocabulary").getCourse().getSlug()).isEqualTo("english-it");
         assertThat(db.questionsByTopic.get("java")).hasSize(2).startsWith(existing);
@@ -233,8 +233,8 @@ class ContentSeederTest {
 
         int expectedQuestions = StarterContent.TOPICS.stream().mapToInt(t -> t.questions().size()).sum();
         assertThat(first).isEqualTo(new Result(StarterContent.COURSES.size(), StarterContent.TOPICS.size(),
-                expectedQuestions, 0, 0));
-        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0));
+                expectedQuestions, 0, 0, 0));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
         assertThat(db.questionsByTopic.values().stream().mapToInt(List::size).sum()).isEqualTo(expectedQuestions);
     }
 
@@ -245,9 +245,9 @@ class ContentSeederTest {
         Course english = db.courseBySlug.get("english-it");
         // Existing database from before ADR 0005: "java" has no course.
         Topic unlinked = db.addTopic(new Topic("java", "Java Basics", "Core concepts", "Основы Java",
-                "Ключевые концепции"));
+                "Ключевые концепции", null, 0));
         // Someone moved this topic to another course by hand: the seeder must keep that link.
-        Topic linkedElsewhere = db.addTopic(new Topic("sql", "SQL", "Queries", "SQL", "Запросы", english));
+        Topic linkedElsewhere = db.addTopic(new Topic("sql", "SQL", "Queries", "SQL", "Запросы", english, 1));
         List<StarterTopic> starter = List.of(
                 new StarterTopic("java", "java", "Java Basics", "Основы Java", "Core concepts", "Ключевые концепции",
                         List.of()),
@@ -257,8 +257,8 @@ class ContentSeederTest {
         Result first = seeder.upsert();
         Result second = seeder.upsert();
 
-        assertThat(first).isEqualTo(new Result(0, 0, 0, 1, 0));
-        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0));
+        assertThat(first).isEqualTo(new Result(0, 0, 0, 1, 0, 0));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
         assertThat(unlinked.getCourse().getSlug()).isEqualTo("java");
         assertThat(linkedElsewhere.getCourse()).isSameAs(english);
         verify(topics, times(1)).save(unlinked);
@@ -270,7 +270,7 @@ class ContentSeederTest {
         FakeDb db = new FakeDb();
         Course java = db.addCourse(new Course("java", "Java", null, CourseKind.PROGRAMMING, 0));
         db.addCourse(new Course("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE, 1));
-        Topic topic = db.addTopic(new Topic("java", "Java Basics", "Core concepts", null, "Уже есть", java));
+        Topic topic = db.addTopic(new Topic("java", "Java Basics", "Core concepts", null, "Уже есть", java, 0));
         Question question = db.addQuestion(topic, new Question(topic, "Which keyword?", null, 1, "Because B.",
                 "Своё объяснение",
                 List.of(new QuestionOption("static", null),
@@ -283,7 +283,7 @@ class ContentSeederTest {
 
         // course title + topic title + question prompt + option "static" + option "private"
         // (abstract has no Russian text)
-        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 5));
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 5, 0));
         assertThat(java.getTitleRu()).isEqualTo("Java");
         assertThat(topic.getTitleRu()).isEqualTo("Основы Java");
         assertThat(topic.getDescriptionRu()).isEqualTo("Уже есть");
@@ -316,7 +316,8 @@ class ContentSeederTest {
         assertThat(first.questionsInserted()).isZero();
         assertThat(first.linksSet()).isEqualTo((int) linkedTopics);
         assertThat(first.russianFilled()).isPositive();
-        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0));
+        assertThat(first.positionsSet()).isEqualTo(StarterContent.TOPICS.size());
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
         for (StarterTopic st : StarterContent.TOPICS) {
             Topic topic = db.topicBySlug.get(st.slug());
             assertThat(topic.getTitleRu()).isEqualTo(st.titleRu());
@@ -329,11 +330,60 @@ class ContentSeederTest {
     }
 
     @Test
+    void shouldSetPositionsFromStarterOrderOnInsert() {
+        FakeDb db = new FakeDb();
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions);
+
+        seeder.upsert();
+
+        for (int i = 0; i < StarterContent.TOPICS.size(); i++) {
+            String slug = StarterContent.TOPICS.get(i).slug();
+            assertThat(db.topicBySlug.get(slug).getPosition()).as("position of %s", slug).isEqualTo(i);
+        }
+    }
+
+    @Test
+    void shouldSetMissingAndCorrectWrongPositionsOnceAndLeaveNonStarterTopicsAlone() {
+        FakeDb db = new FakeDb();
+        Course java = db.addCustomCourses();
+        Topic missing = db.addTopic(new Topic("java", "Java Basics", "Core concepts", "Основы Java",
+                "Ключевые концепции", java));
+        Topic wrong = db.addTopic(new Topic("java-streams", "Streams", "Streams API", "Стримы", "API стримов",
+                java, 7));
+        Topic correct = db.addTopic(new Topic("sql", "SQL", "Queries", "SQL", "Запросы", null, 2));
+        Topic custom = db.addTopic(new Topic("docker", "Docker", "Containers"));
+        List<StarterTopic> starter = List.of(
+                new StarterTopic("java", "java", "Java Basics", "Основы Java", "Core concepts", "Ключевые концепции",
+                        List.of()),
+                new StarterTopic("java", "java-streams", "Streams", "Стримы", "Streams API", "API стримов",
+                        List.of()),
+                new StarterTopic(StarterContent.SHARED, "sql", "SQL", "SQL", "Queries", "Запросы", List.of()));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
+
+        Result first = seeder.upsert();
+        Result second = seeder.upsert();
+
+        assertThat(first).isEqualTo(new Result(0, 0, 0, 0, 0, 2));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
+        assertThat(missing.getPosition()).isEqualTo(0);
+        assertThat(wrong.getPosition()).isEqualTo(1);
+        assertThat(correct.getPosition()).isEqualTo(2);
+        assertThat(custom.getPosition()).isNull();
+        // Texts are never overwritten by a position update.
+        assertThat(wrong.getTitle()).isEqualTo("Streams");
+        assertThat(wrong.getTitleRu()).isEqualTo("Стримы");
+        verify(topics, times(1)).save(missing);
+        verify(topics, times(1)).save(wrong);
+        verify(topics, never()).save(correct);
+        verify(topics, never()).save(custom);
+    }
+
+    @Test
     void shouldNotTouchNonStarterTopicsAndQuestions() {
         FakeDb db = new FakeDb();
         Course java = db.addCustomCourses();
         Topic topic = db.addTopic(new Topic("java", "Java Basics", "Core concepts", "Основы Java",
-                "Ключевые концепции", java));
+                "Ключевые концепции", java, 0));
         db.addQuestion(topic, keywordQuestionWithRussian(topic));
         // A question added by someone else: its prompt differs from the starter prompt, so it is not touched.
         Question custom = db.addQuestion(topic, new Question(topic, "A different question?", null, 0, "Custom.",
@@ -343,7 +393,7 @@ class ContentSeederTest {
 
         Result result = seeder.upsert();
 
-        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0));
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
         assertThat(custom.getPromptRu()).isNull();
         assertThat(otherTopic.getCourse()).isNull();
         verify(topics, never()).save(any(Topic.class));
@@ -356,7 +406,7 @@ class ContentSeederTest {
         FakeDb db = new FakeDb();
         Course java = db.addCustomCourses();
         Topic topic = db.addTopic(new Topic("java", "Java Basics", "Core concepts", "Основы Java",
-                "Ключевые концепции", java));
+                "Ключевые концепции", java, 0));
         // Three options in the database, four in the starter data.
         Question question = db.addQuestion(topic, new Question(topic, "Which keyword?", null, 1, "Because B.", null,
                 List.of(new QuestionOption("static", null),
@@ -367,7 +417,7 @@ class ContentSeederTest {
         Result result = seeder.upsert();
 
         // The question matches by prompt, so it is neither filled nor inserted a second time.
-        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0));
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0, 0));
         assertThat(question.getPromptRu()).isNull();
         assertThat(question.getExplanationRu()).isNull();
         verify(questions, never()).save(any(Question.class));

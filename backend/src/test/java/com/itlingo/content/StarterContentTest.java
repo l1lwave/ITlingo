@@ -90,4 +90,14 @@ class StarterContentTest {
                 .filter(t -> List.of("sql", "networking", "git").contains(t.slug()))
                 .forEach(t -> assertThat(t.course()).as("course of %s", t.slug()).isNull());
     }
+
+    @Test
+    void shouldListStarterTopicsInLearningOrderWithinEachCourse() {
+        // The seeder turns the index in TOPICS into Topic.position, so this order is what learners see.
+        List<String> slugs = StarterContent.TOPICS.stream().map(StarterTopic::slug).toList();
+
+        assertThat(slugs).containsSubsequence("python-basics", "python-functions");
+        assertThat(slugs).containsSubsequence("js-basics", "js-async");
+        assertThat(slugs).containsSubsequence("it-vocabulary", "it-teamwork", "interview-english");
+    }
 }

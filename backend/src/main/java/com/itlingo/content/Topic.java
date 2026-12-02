@@ -39,6 +39,12 @@ public class Topic {
     @JoinColumn(name = "course_id")
     private Course course;
 
+    // Learning order inside a course: the index in StarterContent.TOPICS, set by ContentSeeder. Nullable:
+    // added to existing databases by ddl-auto: update, and topics that are not starter content have none
+    // (they are listed after the ordered ones, see ContentService.LEARNING_ORDER).
+    @Column(name = "position")
+    private Integer position;
+
     protected Topic() {
     }
 
@@ -52,7 +58,13 @@ public class Topic {
 
     public Topic(String slug, String title, String description, String titleRu, String descriptionRu,
                  Course course) {
+        this(slug, title, description, titleRu, descriptionRu, course, null);
+    }
+
+    public Topic(String slug, String title, String description, String titleRu, String descriptionRu,
+                 Course course, Integer position) {
         this.course = course;
+        this.position = position;
         this.slug = slug;
         this.title = title;
         this.description = description;
@@ -68,6 +80,8 @@ public class Topic {
     public String getDescriptionRu() { return descriptionRu; }
     /** The course, or null for a shared programming topic. Lazy: use inside a transaction. */
     public Course getCourse() { return course; }
+    /** Learning order (ascending), or null when the topic has no defined place. */
+    public Integer getPosition() { return position; }
 
     public String title(Lang lang) {
         return lang.pick(title, titleRu);
@@ -106,5 +120,19 @@ public class Topic {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Sets the learning-order position when it is null or differs. Position is ordering metadata, not
+     * learner-facing text, so the seeder may update it (plan O1).
+     *
+     * @return true if the position changed
+     */
+    boolean updatePosition(int newPosition) {
+        if (position != null && position == newPosition) {
+            return false;
+        }
+        position = newPosition;
+        return true;
     }
 }
