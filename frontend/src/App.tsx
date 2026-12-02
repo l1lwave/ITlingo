@@ -8,6 +8,7 @@ import TopicsPage from './pages/TopicsPage';
 import QuizPage from './pages/QuizPage';
 import ProfilePage from './pages/ProfilePage';
 import { AppLayout, StatsProvider } from './components/nav';
+import { CourseProvider } from './components/course';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
@@ -33,25 +34,28 @@ export default function App() {
     );
   }
 
-  // Signed in: stats are shared by every screen; keyed by token so a new session starts fresh.
+  // Signed in: stats and the course are shared by every screen, the quiz included.
+  // Keyed by token so a new session starts fresh.
   return (
     <StatsProvider key={session.token} token={session.token}>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<TopicsPage session={session} />} />
-          <Route path="/profile" element={<ProfilePage session={session} onLogout={logout} />} />
-        </Route>
-        {/* The lesson is full screen: no stats row, no tab bar. */}
-        <Route
-          path="/topics/:slug"
-          element={
-            <main>
-              <QuizPage session={session} />
-            </main>
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <CourseProvider>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<TopicsPage session={session} />} />
+            <Route path="/profile" element={<ProfilePage session={session} onLogout={logout} />} />
+          </Route>
+          {/* The lesson is full screen: no stats row, no tab bar. */}
+          <Route
+            path="/topics/:slug"
+            element={
+              <main>
+                <QuizPage session={session} />
+              </main>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </CourseProvider>
     </StatsProvider>
   );
 }
