@@ -38,6 +38,12 @@ const en = {
   'topics.streakLabel': 'Streak: {days} days',
   'topics.xpLabel': 'Experience: {xp} XP',
 
+  'course.switcherLabel': 'Course: {course}',
+  'course.sheetTitle': 'Choose a course',
+  'course.groupProgramming': 'Programming languages',
+  'course.groupLanguage': 'English for IT',
+  'course.close': 'Close',
+
   'quiz.loading': 'Loading…',
   'quiz.closeLesson': 'Close lesson',
   'quiz.progressLabel': 'Question {current} of {total}',
