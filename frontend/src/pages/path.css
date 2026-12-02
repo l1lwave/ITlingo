@@ -160,6 +160,19 @@ a.path-banner:active {
   box-shadow: 0 4px 0 var(--line);
 }
 
+/* Current node always uses the teal look, even while its state is new (0 correct).
+   Declared after the state rules so it wins at equal specificity. */
+
+.path-node--current {
+  background: var(--teal);
+  color: var(--teal-ink);
+  box-shadow: 0 7px 0 var(--teal-dark);
+}
+
+.path-node--current:active {
+  box-shadow: 0 4px 0 var(--teal-dark);
+}
+
 /* Progress ring around the current node: conic fill by correct / total, masked into a ring */
 
 .path-ring {
