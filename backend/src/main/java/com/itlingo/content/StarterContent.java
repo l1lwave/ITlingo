@@ -4,13 +4,25 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Starter topics and questions in English and Russian. Questions are original.
+ * Starter courses, topics and questions in English and Russian. Questions are original.
  * Option order is identical in both languages because the correct answer is stored as an index.
+ *
+ * <p>To add a topic to a course, add one {@link StarterTopic} entry to {@link #TOPICS} whose first
+ * argument is the course slug (or {@link #SHARED}). {@link ContentSeeder} inserts it, with its questions,
+ * into new and existing databases on the next start.
  */
 final class StarterContent {
 
-    record StarterTopic(String slug, String title, String titleRu, String description, String descriptionRu,
-                        List<StarterQuestion> questions) {
+    /** Course of a shared programming topic: shown in every PROGRAMMING course after its own topics. */
+    static final String SHARED = null;
+
+    /** A starter course; its position is its index in {@link #COURSES}. */
+    record StarterCourse(String slug, String title, String titleRu, CourseKind kind) {
+    }
+
+    /** {@code course} is the slug of a course in {@link #COURSES}, or {@link #SHARED}. */
+    record StarterTopic(String course, String slug, String title, String titleRu, String description,
+                        String descriptionRu, List<StarterQuestion> questions) {
     }
 
     record StarterQuestion(String prompt, String promptRu, int correctIndex, String explanation,
@@ -28,8 +40,15 @@ final class StarterContent {
     private StarterContent() {
     }
 
+    /** Display order of the course switcher (ADR 0005). */
+    static final List<StarterCourse> COURSES = List.of(
+            new StarterCourse("java", "Java", "Java", CourseKind.PROGRAMMING),
+            new StarterCourse("python", "Python", "Python", CourseKind.PROGRAMMING),
+            new StarterCourse("javascript", "JavaScript", "JavaScript", CourseKind.PROGRAMMING),
+            new StarterCourse("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE));
+
     static final List<StarterTopic> TOPICS = List.of(
-            new StarterTopic("java",
+            new StarterTopic("java", "java",
                     "Java Basics", "Основы Java",
                     "Core Java concepts often asked in junior interviews.",
                     "Ключевые концепции Java, о которых часто спрашивают на собеседованиях джунов.",
@@ -56,7 +75,7 @@ final class StarterContent {
                                                     "Ключи хранятся в отсортированном порядке"),
                                             new StarterOption("Duplicate values are rejected",
                                                     "Повторяющиеся значения отклоняются"))))),
-            new StarterTopic("sql",
+            new StarterTopic(SHARED, "sql",
                     "SQL", "SQL",
                     "Queries, joins and aggregation.",
                     "Запросы, соединения и агрегация.",
@@ -75,7 +94,7 @@ final class StarterContent {
                                     "An INNER JOIN keeps only matching rows. LEFT JOIN keeps all rows from the left table.",
                                     "INNER JOIN оставляет только совпадающие строки. LEFT JOIN сохраняет все строки левой таблицы.",
                                     same("INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL OUTER JOIN")))),
-            new StarterTopic("networking",
+            new StarterTopic(SHARED, "networking",
                     "Networking", "Сети",
                     "HTTP, DNS and TCP fundamentals.",
                     "Основы HTTP, DNS и TCP.",
@@ -101,7 +120,7 @@ final class StarterContent {
                                     "201 Created is returned after a successful POST that creates a resource. 200 means OK in general.",
                                     "201 Created возвращается после успешного POST, который создал ресурс. 200 означает просто OK.",
                                     same("200", "201", "204", "301")))),
-            new StarterTopic("git",
+            new StarterTopic(SHARED, "git",
                     "Git", "Git",
                     "Everyday version control questions.",
                     "Повседневные вопросы о контроле версий.",

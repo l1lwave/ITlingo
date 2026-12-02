@@ -1,16 +1,22 @@
 package com.itlingo.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.itlingo.content.ContentSeeder.Result;
+import com.itlingo.content.StarterContent.StarterCourse;
 import com.itlingo.content.StarterContent.StarterOption;
 import com.itlingo.content.StarterContent.StarterQuestion;
 import com.itlingo.content.StarterContent.StarterTopic;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,20 +26,35 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 // Repositories are mocks, so no database is needed. Each test builds its own entities.
 @ExtendWith(MockitoExtension.class)
 class ContentSeederTest {
 
-    // Small starter set with four options; the Russian text of "abstract" is null (technical term).
+    private static final List<StarterCourse> CUSTOM_COURSES = List.of(
+            new StarterCourse("java", "Java", "Java", CourseKind.PROGRAMMING),
+            new StarterCourse("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE));
+
+    // The Russian text of "abstract" is null (technical term).
+    private static final StarterQuestion KEYWORD_QUESTION = new StarterQuestion("Which keyword?", "Какое слово?", 1,
+            "Because B.", "Потому что B.",
+            List.of(new StarterOption("static", "статический"),
+                    new StarterOption("final", "финальный"),
+                    new StarterOption("abstract", null),
+                    new StarterOption("private", "приватный")));
+
+    private static final StarterQuestion SECOND_QUESTION = new StarterQuestion("Second?", "Второй?", 0,
+            "Because A.", "Потому что A.",
+            List.of(new StarterOption("a", null), new StarterOption("b", null)));
+
+    // One topic of the java course.
     private static final List<StarterTopic> CUSTOM_STARTER = List.of(
-            new StarterTopic("java", "Java Basics", "Основы Java", "Core concepts", "Ключевые концепции",
-                    List.of(new StarterQuestion("Which keyword?", "Какое слово?", 1,
-                            "Because B.", "Потому что B.",
-                            List.of(new StarterOption("static", "статический"),
-                                    new StarterOption("final", "финальный"),
-                                    new StarterOption("abstract", null),
-                                    new StarterOption("private", "приватный"))))));
+            new StarterTopic("java", "java", "Java Basics", "Основы Java", "Core concepts", "Ключевые концепции",
+                    List.of(KEYWORD_QUESTION)));
+
+    @Mock
+    private CourseRepository courses;
 
     @Mock
     private TopicRepository topics;
@@ -41,13 +62,91 @@ class ContentSeederTest {
     @Mock
     private QuestionRepository questions;
 
-    @Test
-    void shouldInsertTopicAndQuestionWithRussianTextWhenDatabaseIsEmpty() {
-        when(topics.count()).thenReturn(0L);
-        when(topics.save(any(Topic.class))).thenAnswer(inv -> inv.getArgument(0));
-        ContentSeeder seeder = new ContentSeeder(topics, questions, CUSTOM_STARTER);
+    /**
+     * In-memory stand-in for the three repositories: findBySlug, findByTopicSlugOrderByIdAsc and save
+     * work on maps, so a seeder run can be repeated against the state the previous run left.
+     */
+    private final class FakeDb {
+        final Map<String, Course> courseBySlug = new HashMap<>();
+        final Map<String, Topic> topicBySlug = new HashMap<>();
+        final Map<String, List<Question>> questionsByTopic = new HashMap<>();
 
-        seeder.run();
+        FakeDb() {
+            lenient().when(courses.findBySlug(anyString()))
+                    .thenAnswer(inv -> Optional.ofNullable(courseBySlug.get(inv.<String>getArgument(0))));
+            lenient().when(courses.save(any(Course.class))).thenAnswer(inv -> {
+                Course c = inv.getArgument(0);
+                courseBySlug.put(c.getSlug(), c);
+                return c;
+            });
+            lenient().when(topics.findBySlug(anyString()))
+                    .thenAnswer(inv -> Optional.ofNullable(topicBySlug.get(inv.<String>getArgument(0))));
+            lenient().when(topics.save(any(Topic.class))).thenAnswer(inv -> {
+                Topic t = inv.getArgument(0);
+                topicBySlug.put(t.getSlug(), t);
+                return t;
+            });
+            lenient().when(questions.findByTopicSlugOrderByIdAsc(anyString())).thenAnswer(inv ->
+                    List.copyOf(questionsByTopic.getOrDefault(inv.<String>getArgument(0), List.of())));
+            lenient().when(questions.save(any(Question.class))).thenAnswer(inv -> {
+                Question q = inv.getArgument(0);
+                Topic topic = (Topic) ReflectionTestUtils.getField(q, "topic");
+                List<Question> list = questionsByTopic.computeIfAbsent(topic.getSlug(), k -> new ArrayList<>());
+                if (!list.contains(q)) {
+                    list.add(q);
+                }
+                return q;
+            });
+        }
+
+        Course addCourse(Course course) {
+            courseBySlug.put(course.getSlug(), course);
+            return course;
+        }
+
+        Topic addTopic(Topic topic) {
+            topicBySlug.put(topic.getSlug(), topic);
+            return topic;
+        }
+
+        Question addQuestion(Topic topic, Question question) {
+            questionsByTopic.computeIfAbsent(topic.getSlug(), k -> new ArrayList<>()).add(question);
+            return question;
+        }
+
+        /** Courses of CUSTOM_COURSES, already in the database with Russian titles. */
+        Course addCustomCourses() {
+            addCourse(new Course("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE, 1));
+            return addCourse(new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0));
+        }
+    }
+
+    private static Question starterQuestionWithoutRussian(Topic topic, StarterQuestion sq) {
+        return new Question(topic, sq.prompt(), null, sq.correctIndex(), sq.explanation(), null,
+                sq.options().stream().map(o -> new QuestionOption(o.text(), null)).toList());
+    }
+
+    private static Question keywordQuestionWithRussian(Topic topic) {
+        return new Question(topic, "Which keyword?", "Какое слово?", 1, "Because B.", "Потому что B.",
+                List.of(new QuestionOption("static", "статический"), new QuestionOption("final", "финальный"),
+                        new QuestionOption("abstract", null), new QuestionOption("private", "приватный")));
+    }
+
+    @Test
+    void shouldInsertCoursesTopicAndQuestionWithRussianTextWhenDatabaseIsEmpty() {
+        when(courses.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(topics.save(any(Topic.class))).thenAnswer(inv -> inv.getArgument(0));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, CUSTOM_STARTER);
+
+        Result result = seeder.upsert();
+
+        assertThat(result).isEqualTo(new Result(2, 1, 1, 0, 0));
+        ArgumentCaptor<Course> courseCaptor = ArgumentCaptor.forClass(Course.class);
+        verify(courses, times(2)).save(courseCaptor.capture());
+        assertThat(courseCaptor.getAllValues())
+                .extracting(Course::getSlug, Course::getPosition, Course::getKind)
+                .containsExactly(tuple("java", 0, CourseKind.PROGRAMMING), tuple("english-it", 1, CourseKind.LANGUAGE));
+        assertThat(courseCaptor.getAllValues().get(1).title(Lang.RU)).isEqualTo("Английский для IT");
 
         ArgumentCaptor<Topic> topicCaptor = ArgumentCaptor.forClass(Topic.class);
         ArgumentCaptor<Question> questionCaptor = ArgumentCaptor.forClass(Question.class);
@@ -56,6 +155,7 @@ class ContentSeederTest {
         Topic topic = topicCaptor.getValue();
         Question question = questionCaptor.getValue();
         assertThat(topic.getSlug()).isEqualTo("java");
+        assertThat(topic.getCourse().getSlug()).isEqualTo("java");
         assertThat(topic.getTitleRu()).isEqualTo("Основы Java");
         assertThat(topic.getDescriptionRu()).isEqualTo("Ключевые концепции");
         assertThat(question.prompt(Lang.RU)).isEqualTo("Какое слово?");
@@ -63,49 +163,128 @@ class ContentSeederTest {
         assertThat(question.getCorrectIndex()).isEqualTo(1);
         assertThat(question.optionTexts(Lang.RU))
                 .containsExactly("статический", "финальный", "abstract", "приватный");
+        // A new topic has no questions yet, so the seeder does not query them.
+        verify(questions, never()).findByTopicSlugOrderByIdAsc(anyString());
     }
 
     @Test
-    void shouldInsertEveryStarterTopicAndQuestionOfTheRealContentWhenDatabaseIsEmpty() {
-        when(topics.count()).thenReturn(0L);
+    void shouldInsertSharedTopicWithoutCourse() {
+        new FakeDb();
+        List<StarterTopic> starter = List.of(new StarterTopic(StarterContent.SHARED, "git", "Git", "Git",
+                "Version control", "Контроль версий", List.of()));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
+
+        seeder.upsert();
+
+        ArgumentCaptor<Topic> topicCaptor = ArgumentCaptor.forClass(Topic.class);
+        verify(topics).save(topicCaptor.capture());
+        assertThat(topicCaptor.getValue().getCourse()).isNull();
+    }
+
+    @Test
+    void shouldInsertEveryStarterCourseTopicAndQuestionOfTheRealContentWhenDatabaseIsEmpty() {
+        when(courses.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
         when(topics.save(any(Topic.class))).thenAnswer(inv -> inv.getArgument(0));
         int expectedQuestions = StarterContent.TOPICS.stream().mapToInt(t -> t.questions().size()).sum();
-        ContentSeeder seeder = new ContentSeeder(topics, questions);
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions);
 
         seeder.run();
 
+        verify(courses, times(StarterContent.COURSES.size())).save(any(Course.class));
         verify(topics, times(StarterContent.TOPICS.size())).save(any(Topic.class));
         verify(questions, times(expectedQuestions)).save(any(Question.class));
     }
 
     @Test
-    void shouldNotChangeAnythingWhenStarterSlugsAreMissingFromNonEmptyDatabase() {
-        // The database is not empty, but none of the starter slugs exist, so nothing is inserted or changed.
-        when(topics.count()).thenReturn(3L);
-        ContentSeeder seeder = new ContentSeeder(topics, questions, CUSTOM_STARTER);
+    void shouldInsertOnlyTheMissingCourseTopicAndQuestionInAnExistingDatabase() {
+        FakeDb db = new FakeDb();
+        Course java = db.addCourse(new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0));
+        Topic javaTopic = db.addTopic(new Topic("java", "Java Basics", "Core concepts", "Основы Java",
+                "Ключевые концепции", java));
+        Question existing = db.addQuestion(javaTopic, keywordQuestionWithRussian(javaTopic));
+        List<StarterTopic> starter = List.of(
+                new StarterTopic("java", "java", "Java Basics", "Основы Java", "Core concepts", "Ключевые концепции",
+                        List.of(KEYWORD_QUESTION, SECOND_QUESTION)),
+                new StarterTopic("english-it", "it-vocabulary", "Core IT Vocabulary", "Базовая IT-лексика",
+                        "Words", "Слова", List.of(SECOND_QUESTION)));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
 
-        seeder.run();
+        Result result = seeder.upsert();
 
-        verify(topics, never()).save(any(Topic.class));
-        verify(questions, never()).save(any(Question.class));
+        // english-it course; it-vocabulary topic; SECOND_QUESTION in java and in it-vocabulary.
+        assertThat(result).isEqualTo(new Result(1, 1, 2, 0, 0));
+        assertThat(db.courseBySlug.get("english-it").getPosition()).isEqualTo(1);
+        assertThat(db.topicBySlug.get("it-vocabulary").getCourse().getSlug()).isEqualTo("english-it");
+        assertThat(db.questionsByTopic.get("java")).hasSize(2).startsWith(existing);
+        assertThat(db.questionsByTopic.get("it-vocabulary")).extracting(Question::getPrompt)
+                .containsExactly("Second?");
+        verify(courses, never()).save(java);
+        verify(topics, never()).save(javaTopic);
+        verify(questions, never()).save(existing);
+    }
+
+    @Test
+    void shouldInsertNothingWhenRunASecondTimeOnTheRealStarterContent() {
+        FakeDb db = new FakeDb();
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions);
+
+        Result first = seeder.upsert();
+        Result second = seeder.upsert();
+
+        int expectedQuestions = StarterContent.TOPICS.stream().mapToInt(t -> t.questions().size()).sum();
+        assertThat(first).isEqualTo(new Result(StarterContent.COURSES.size(), StarterContent.TOPICS.size(),
+                expectedQuestions, 0, 0));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0));
+        assertThat(db.questionsByTopic.values().stream().mapToInt(List::size).sum()).isEqualTo(expectedQuestions);
+    }
+
+    @Test
+    void shouldLinkExistingStarterTopicToItsCourseOnlyWhenItHasNone() {
+        FakeDb db = new FakeDb();
+        db.addCustomCourses();
+        Course english = db.courseBySlug.get("english-it");
+        // Existing database from before ADR 0005: "java" has no course.
+        Topic unlinked = db.addTopic(new Topic("java", "Java Basics", "Core concepts", "Основы Java",
+                "Ключевые концепции"));
+        // Someone moved this topic to another course by hand: the seeder must keep that link.
+        Topic linkedElsewhere = db.addTopic(new Topic("sql", "SQL", "Queries", "SQL", "Запросы", english));
+        List<StarterTopic> starter = List.of(
+                new StarterTopic("java", "java", "Java Basics", "Основы Java", "Core concepts", "Ключевые концепции",
+                        List.of()),
+                new StarterTopic("java", "sql", "SQL", "SQL", "Queries", "Запросы", List.of()));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
+
+        Result first = seeder.upsert();
+        Result second = seeder.upsert();
+
+        assertThat(first).isEqualTo(new Result(0, 0, 0, 1, 0));
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0));
+        assertThat(unlinked.getCourse().getSlug()).isEqualTo("java");
+        assertThat(linkedElsewhere.getCourse()).isSameAs(english);
+        verify(topics, times(1)).save(unlinked);
+        verify(topics, never()).save(linkedElsewhere);
     }
 
     @Test
     void shouldFillOnlyMissingRussianFieldsWhenDatabaseAlreadyHasStarterContent() {
-        Topic topic = new Topic("java", "Java Basics", "Core concepts", null, "Уже есть");
-        Question question = new Question(topic, "Which keyword?", null, 1, "Because B.", "Своё объяснение",
+        FakeDb db = new FakeDb();
+        Course java = db.addCourse(new Course("java", "Java", null, CourseKind.PROGRAMMING, 0));
+        db.addCourse(new Course("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE, 1));
+        Topic topic = db.addTopic(new Topic("java", "Java Basics", "Core concepts", null, "Уже есть", java));
+        Question question = db.addQuestion(topic, new Question(topic, "Which keyword?", null, 1, "Because B.",
+                "Своё объяснение",
                 List.of(new QuestionOption("static", null),
                         new QuestionOption("final", "финальный"),
                         new QuestionOption("abstract", null),
-                        new QuestionOption("private", null)));
-        when(topics.findBySlug("java")).thenReturn(Optional.of(topic));
-        when(questions.findByTopicSlugOrderByIdAsc("java")).thenReturn(List.of(question));
-        ContentSeeder seeder = new ContentSeeder(topics, questions, CUSTOM_STARTER);
+                        new QuestionOption("private", null))));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, CUSTOM_STARTER);
 
-        int filled = seeder.fillMissingRussian();
+        Result result = seeder.upsert();
 
-        // topic title + question prompt + option "static" + option "private" (abstract has no Russian text)
-        assertThat(filled).isEqualTo(4);
+        // course title + topic title + question prompt + option "static" + option "private"
+        // (abstract has no Russian text)
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 5));
+        assertThat(java.getTitleRu()).isEqualTo("Java");
         assertThat(topic.getTitleRu()).isEqualTo("Основы Java");
         assertThat(topic.getDescriptionRu()).isEqualTo("Уже есть");
         assertThat(question.getPromptRu()).isEqualTo("Какое слово?");
@@ -119,91 +298,91 @@ class ContentSeederTest {
     }
 
     @Test
-    void shouldReturnZeroWhenRussianFieldsAreAlreadyFilled() {
-        Topic topic = new Topic("java", "Java Basics", "Core concepts", "Основы Java", "Ключевые концепции");
-        Question question = new Question(topic, "Which keyword?", "Какое слово?", 1,
-                "Because B.", "Потому что B.",
-                List.of(new QuestionOption("static", "статический"),
-                        new QuestionOption("final", "финальный"),
-                        new QuestionOption("abstract", null),
-                        new QuestionOption("private", "приватный")));
-        when(topics.findBySlug("java")).thenReturn(Optional.of(topic));
-        when(questions.findByTopicSlugOrderByIdAsc("java")).thenReturn(List.of(question));
-        ContentSeeder seeder = new ContentSeeder(topics, questions, CUSTOM_STARTER);
+    void shouldFillRussianAndLinkCoursesOnAnOldDatabaseAndChangeNothingOnTheSecondRun() {
+        FakeDb db = new FakeDb();
+        for (StarterTopic st : StarterContent.TOPICS) {
+            // Simulate an existing database from before T8 and ADR 0005: no Russian text, no courses.
+            Topic topic = db.addTopic(new Topic(st.slug(), st.title(), st.description(), null, null));
+            st.questions().forEach(sq -> db.addQuestion(topic, starterQuestionWithoutRussian(topic, sq)));
+        }
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions);
 
-        int filled = seeder.fillMissingRussian();
+        Result first = seeder.upsert();
+        Result second = seeder.upsert();
 
-        assertThat(filled).isZero();
-        verify(topics, never()).save(any(Topic.class));
-        verify(questions, never()).save(any(Question.class));
+        long linkedTopics = StarterContent.TOPICS.stream().filter(t -> t.course() != null).count();
+        assertThat(first.coursesInserted()).isEqualTo(StarterContent.COURSES.size());
+        assertThat(first.topicsInserted()).isZero();
+        assertThat(first.questionsInserted()).isZero();
+        assertThat(first.linksSet()).isEqualTo((int) linkedTopics);
+        assertThat(first.russianFilled()).isPositive();
+        assertThat(second).isEqualTo(new Result(0, 0, 0, 0, 0));
+        for (StarterTopic st : StarterContent.TOPICS) {
+            Topic topic = db.topicBySlug.get(st.slug());
+            assertThat(topic.getTitleRu()).isEqualTo(st.titleRu());
+            if (st.course() == null) {
+                assertThat(topic.getCourse()).as("course of %s", st.slug()).isNull();
+            } else {
+                assertThat(topic.getCourse().getSlug()).as("course of %s", st.slug()).isEqualTo(st.course());
+            }
+        }
     }
 
     @Test
-    void shouldReturnZeroWhenFillingRunsASecondTimeOnTheRealStarterContent() {
-        Map<String, Topic> topicsBySlug = new HashMap<>();
-        Map<String, List<Question>> questionsBySlug = new HashMap<>();
-        for (StarterTopic st : StarterContent.TOPICS) {
-            // Simulate an existing database from before T8: no Russian text at all.
-            Topic topic = new Topic(st.slug(), st.title(), st.description(), null, null);
-            topicsBySlug.put(st.slug(), topic);
-            List<Question> existing = st.questions().stream()
-                    .map(sq -> new Question(topic, sq.prompt(), null, sq.correctIndex(), sq.explanation(), null,
-                            sq.options().stream().map(o -> new QuestionOption(o.text(), null)).toList()))
-                    .toList();
-            questionsBySlug.put(st.slug(), existing);
-        }
-        when(topics.findBySlug(anyString())).thenAnswer(inv -> Optional.ofNullable(topicsBySlug.get(inv.getArgument(0))));
-        when(questions.findByTopicSlugOrderByIdAsc(anyString()))
-                .thenAnswer(inv -> questionsBySlug.getOrDefault(inv.getArgument(0), List.of()));
-        ContentSeeder seeder = new ContentSeeder(topics, questions);
+    void shouldNotTouchNonStarterTopicsAndQuestions() {
+        FakeDb db = new FakeDb();
+        Course java = db.addCustomCourses();
+        Topic topic = db.addTopic(new Topic("java", "Java Basics", "Core concepts", "Основы Java",
+                "Ключевые концепции", java));
+        db.addQuestion(topic, keywordQuestionWithRussian(topic));
+        // A question added by someone else: its prompt differs from the starter prompt, so it is not touched.
+        Question custom = db.addQuestion(topic, new Question(topic, "A different question?", null, 0, "Custom.",
+                null, List.of(new QuestionOption("a", null), new QuestionOption("b", null))));
+        Topic otherTopic = db.addTopic(new Topic("docker", "Docker", "Containers"));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, CUSTOM_STARTER);
 
-        int firstRun = seeder.fillMissingRussian();
-        int secondRun = seeder.fillMissingRussian();
+        Result result = seeder.upsert();
 
-        assertThat(firstRun).isPositive();
-        assertThat(secondRun).isZero();
-        for (StarterTopic st : StarterContent.TOPICS) {
-            assertThat(topicsBySlug.get(st.slug()).getTitleRu()).isEqualTo(st.titleRu());
-        }
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0));
+        assertThat(custom.getPromptRu()).isNull();
+        assertThat(otherTopic.getCourse()).isNull();
+        verify(topics, never()).save(any(Topic.class));
+        verify(questions, never()).save(any(Question.class));
+        verify(courses, never()).save(any(Course.class));
     }
 
     @Test
     void shouldSkipQuestionWhenItsOptionCountDiffersFromStarterData() {
-        Topic topic = new Topic("java", "Java Basics", "Core concepts", "Основы Java", "Ключевые концепции");
+        FakeDb db = new FakeDb();
+        Course java = db.addCustomCourses();
+        Topic topic = db.addTopic(new Topic("java", "Java Basics", "Core concepts", "Основы Java",
+                "Ключевые концепции", java));
         // Three options in the database, four in the starter data.
-        Question question = new Question(topic, "Which keyword?", null, 1, "Because B.", null,
+        Question question = db.addQuestion(topic, new Question(topic, "Which keyword?", null, 1, "Because B.", null,
                 List.of(new QuestionOption("static", null),
                         new QuestionOption("final", null),
-                        new QuestionOption("abstract", null)));
-        when(topics.findBySlug("java")).thenReturn(Optional.of(topic));
-        when(questions.findByTopicSlugOrderByIdAsc("java")).thenReturn(List.of(question));
-        ContentSeeder seeder = new ContentSeeder(topics, questions, CUSTOM_STARTER);
+                        new QuestionOption("abstract", null))));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, CUSTOM_STARTER);
 
-        int filled = seeder.fillMissingRussian();
+        Result result = seeder.upsert();
 
-        assertThat(filled).isZero();
+        // The question matches by prompt, so it is neither filled nor inserted a second time.
+        assertThat(result).isEqualTo(new Result(0, 0, 0, 0, 0));
         assertThat(question.getPromptRu()).isNull();
         assertThat(question.getExplanationRu()).isNull();
         verify(questions, never()).save(any(Question.class));
     }
 
     @Test
-    void shouldMatchStarterQuestionsByExactEnglishPromptOnly() {
-        Topic topic = new Topic("java", "Java Basics", "Core concepts", "Основы Java", "Ключевые концепции");
-        // A question added by someone else: its prompt differs from the starter prompt, so it is not touched.
-        Question custom = new Question(topic, "A different question?", null, 0, "Custom.", null,
-                List.of(new QuestionOption("a", null),
-                        new QuestionOption("b", null),
-                        new QuestionOption("c", null),
-                        new QuestionOption("d", null)));
-        when(topics.findBySlug("java")).thenReturn(Optional.of(topic));
-        when(questions.findByTopicSlugOrderByIdAsc("java")).thenReturn(List.of(custom));
-        ContentSeeder seeder = new ContentSeeder(topics, questions, CUSTOM_STARTER);
+    void shouldFailWhenAStarterTopicRefersToAnUnknownCourse() {
+        new FakeDb();
+        List<StarterTopic> starter = List.of(new StarterTopic("cobol", "cobol-basics", "COBOL", "COBOL",
+                "Old", "Старое", List.of()));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, CUSTOM_COURSES, starter);
 
-        int filled = seeder.fillMissingRussian();
-
-        assertThat(filled).isZero();
-        assertThat(custom.getPromptRu()).isNull();
-        verify(questions, never()).save(any(Question.class));
+        assertThatThrownBy(seeder::upsert)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("cobol");
+        verify(topics, never()).save(any(Topic.class));
     }
 }

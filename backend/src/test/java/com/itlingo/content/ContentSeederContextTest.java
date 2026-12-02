@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 class ContentSeederContextTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
+            .withBean(CourseRepository.class, () -> mock(CourseRepository.class))
             .withBean(TopicRepository.class, () -> mock(TopicRepository.class))
             .withBean(QuestionRepository.class, () -> mock(QuestionRepository.class))
             .withUserConfiguration(ContentSeeder.class);

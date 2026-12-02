@@ -42,7 +42,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/topics", "/api/topics/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/topics", "/api/topics/**", "/api/courses").permitAll()
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

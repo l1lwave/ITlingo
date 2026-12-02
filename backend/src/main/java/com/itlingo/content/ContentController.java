@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@RequestMapping("/api/topics")
+@RequestMapping("/api")
 public class ContentController {
 
     private final ContentService contentService;
@@ -19,13 +19,25 @@ public class ContentController {
         this.contentService = contentService;
     }
 
-    // lang is optional and parsed leniently: unknown values mean English.
-    @GetMapping
-    public List<ContentService.TopicView> topics(@RequestParam(name = "lang", required = false) String lang) {
-        return contentService.listTopics(Lang.parse(lang));
+    // lang is optional and parsed leniently everywhere: unknown values mean English.
+    @GetMapping("/courses")
+    public List<ContentService.CourseView> courses(@RequestParam(name = "lang", required = false) String lang) {
+        return contentService.listCourses(Lang.parse(lang));
     }
 
-    @GetMapping("/{slug}/questions")
+    // Without course (or with a blank one) all topics are returned, as before ADR 0005.
+    // An unknown course slug is a 404; the slug is only used as a query parameter value.
+    @GetMapping("/topics")
+    public List<ContentService.TopicView> topics(@RequestParam(name = "lang", required = false) String lang,
+                                                 @RequestParam(name = "course", required = false) String course) {
+        if (course == null || course.isBlank()) {
+            return contentService.listTopics(Lang.parse(lang));
+        }
+        return contentService.listTopics(Lang.parse(lang), course.trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
+    }
+
+    @GetMapping("/topics/{slug}/questions")
     public List<ContentService.QuestionView> questions(@PathVariable String slug,
                                                        @RequestParam(name = "lang", required = false) String lang) {
         return contentService.listQuestions(slug, Lang.parse(lang))
