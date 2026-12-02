@@ -37,7 +37,11 @@ commands as `cd <WORKTREE>/frontend && ...`.
 ## Build and retry policy
 
 - If `node_modules` is missing, run `npm ci` once.
-- Run `npm run lint`, then `npm run build`.
+- Run `npm run lint`, then `npm run build`, then, from the repository root,
+  `node scripts/visual-check.mjs <WORKTREE>`. It must print `VISUAL OK`; open the screenshots of the
+  screens you changed with the Read tool and make sure they look as the SPEC and mock describe. A
+  `VISUAL FAIL` or a visible defect in your screens counts as a failed attempt. In your report list the
+  screenshots you looked at.
 - If either fails: read the error, make one change, re-run. That is one attempt.
 - At most 3 attempts. After the third failure, stop immediately and return an ESCALATION report.
 

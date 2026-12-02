@@ -30,6 +30,7 @@ API (port 8081; the Vite dev server proxies `/api` to it):
 | GET | `/api/topics`, `/api/topics/{slug}/questions` | public (never return the correct answer) |
 | POST | `/api/answers` | JWT |
 | GET | `/api/me/stats` | JWT |
+| GET | `/api/me/progress` | JWT (per-topic `{slug,total,correct}`) |
 
 ## Commands
 
@@ -39,8 +40,15 @@ API (port 8081; the Vite dev server proxies `/api` to it):
   port 8090 with its own database `itlingo_smoke`, checks `GET /api/topics?lang=ru`, stops it. Prints
   `SMOKE OK` or `SMOKE FAIL` with the key error lines. Never touches port 8081 or the `itlingo` database.
 - Frontend: `cd frontend && npm ci`, `npm run lint`, `npm run build`, `npm run dev`
-- There is no frontend test runner yet, and the backend has no tests yet. Adding a test framework or
-  any dependency is a tech-lead decision.
+- Frontend visual check: `node scripts/visual-check.mjs <checkout-path> [output-dir]` — builds that
+  checkout's frontend, starts its backend on port 8091 with the `itlingo_smoke` database, serves the
+  build on port 5175, registers a throwaway user and walks the main screens in RU and EN in headless
+  Chrome at 390×844 (login, path, profile, quiz, correct and wrong answer, lesson complete, streak, path
+  after the lesson). Saves 18 numbered PNG screenshots and prints their paths; prints `VISUAL OK` or
+  `VISUAL FAIL` (console errors, uncaught exceptions, 5xx API calls, horizontal overflow, or a broken
+  flow). Needs `npm ci` done in the checkout. Run one visual check at a time (fixed ports).
+- Backend tests: JUnit 5 + Mockito + `@WebMvcTest`, no database needed. There is no frontend test
+  runner yet. Adding a test framework or any dependency is a tech-lead decision.
 
 ## Known technical debt (do not "fix" without a task)
 
@@ -101,10 +109,14 @@ main session, because subagents cannot start other subagents.
 - Never push, rebase, reset, or switch branches. Only the tech lead merges, using `scripts/merge-feature.sh`.
 - Never run `DROP`, `TRUNCATE` or `DELETE` on the database by hand. Never touch other databases on the
   local MySQL server (for example `eco_*`). The only databases the team uses are `itlingo` (the
-  developer's) and `itlingo_smoke` (only through `scripts/smoke-backend.sh`).
+  developer's) and `itlingo_smoke` (only through `scripts/smoke-backend.sh` and
+  `scripts/visual-check.mjs`).
 - Do not start the backend on port 8081 from a worktree; it collides with the developer's running app.
-  Tests must not need a running server. The only allowed way to start the backend from a worktree is
-  `scripts/smoke-backend.sh`.
+  Tests must not need a running server. The only allowed ways to start the backend from a worktree are
+  `scripts/smoke-backend.sh` and `scripts/visual-check.mjs`.
+- Never print or log passwords, JWTs, or the JWT secret.
+- Code comments in English. Reports to the user are written in Russian.
+- Retry limit: 3 attempts (one attempt = one change + one re-run). After that, return an ESCALATION report.
 
 ### Backend start check (mandatory)
 
@@ -119,9 +131,26 @@ tests was merged and the backend failed to start — see T11.) Therefore:
 - FINAL_BUILD also runs it on the integration checkout.
 - After merging backend changes, the tech lead restarts the developer's backend (or tells the user to)
   and confirms it starts.
-- Never print or log passwords, JWTs, or the JWT secret.
-- Code comments in English. Reports to the user are written in Russian.
-- Retry limit: 3 attempts (one attempt = one change + one re-run). After that, return an ESCALATION report.
+
+### Frontend visual check (mandatory)
+
+Reading CSS and building is not enough to know what users see. (On 2026-12-02 a progress-ring mask that
+covered the current lesson node passed two code reviews and was only found in a browser — see P4.)
+Therefore:
+
+- Any branch that changes how the app looks or behaves in the browser (`frontend/src/**/*.tsx`,
+  `*.css`, `frontend/index.html`, dictionaries) must pass `node scripts/visual-check.mjs <worktree>`:
+  - the developer (junior-frontend or senior-dev) runs it before reporting DONE and looks at the
+    screenshots of the screens they changed;
+  - the reviewer runs it in REVIEW mode, opens every screenshot of the screens the branch touches with
+    the Read tool, and compares them with the approved mock (`design/*.html`) and the plan. `VISUAL FAIL`
+    is a blocker; something visibly wrong in a screenshot (overlap, clipping, wrong colour/state, missing
+    or untranslated text, broken layout) is at least a major finding;
+  - the tech lead does not merge such a branch unless the reviewer quotes `VISUAL OK` and states which
+    screenshots were inspected.
+- If the change affects a screen the script does not reach, the reviewer says so explicitly, and the
+  tech lead checks that screen in the browser before merging.
+- FINAL_BUILD also runs it on the integration checkout.
 
 ### Git setup (one time)
 

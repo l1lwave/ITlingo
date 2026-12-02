@@ -32,7 +32,16 @@ Input: BRANCH (and optionally WORKTREE).
    from the repository root (it uses port 8090 and the `itlingo_smoke` database, never the developer's
    app or data). Quote its result line. `SMOKE FAIL` is a blocker: the verdict is REQUEST_CHANGES and
    the finding includes the key error lines it printed.
-4. Output:
+4. **Frontend visual check:** if the diff changes anything users see (`frontend/src/**/*.tsx`, `*.css`,
+   `frontend/index.html`, dictionaries), make sure `npm ci` was done in WORKTREE/frontend, then run
+   `node scripts/visual-check.mjs <WORKTREE>` from the repository root (ports 8091/5175, database
+   `itlingo_smoke`). Quote its result line. Then open with the Read tool every screenshot of the screens
+   the branch touches and compare them with the approved mock (`design/*.html`) and the plan: look for
+   overlap, clipping, wrong colours or states, missing or untranslated text, broken alignment, elements
+   hidden behind fixed bars. `VISUAL FAIL` is a blocker; a visible defect is at least major. In the
+   report, list the screenshots you inspected and what each showed in one line. If the branch changes
+   a screen the script does not reach, say so explicitly.
+5. Output:
    - Verdict: APPROVE or REQUEST_CHANGES
    - Findings, each with severity (blocker, major, minor), file:line, and the required fix in words.
      Mark security findings with `[security]`.
@@ -51,6 +60,8 @@ Input: the integration branch (normally `develop`).
    - `cd frontend && npm run build`
    - `scripts/smoke-backend.sh <checkout>` (run from the repository root, pointing at the checkout being
      built)
+   - `node scripts/visual-check.mjs <checkout>` (after `npm ci` above), then glance through all 18
+     screenshots for anything visibly broken
 3. Report: PASS or FAIL; for each step the command, result, and test counts; on failure the first 30
    relevant error lines and the likely owner (from `git log --oneline -- <file>`).
 

@@ -52,7 +52,10 @@ when a junior escalates. This keeps the work fast and cheap.
    to senior-dev with a new worktree created from `develop`. A branch that changes `backend/` is merged
    only if the reviewer's report quotes `SMOKE OK` from `scripts/smoke-backend.sh` (see "Backend start
    check" in `CLAUDE.md`). After merging backend changes, restart the developer's backend or tell the
-   user to, and confirm it starts.
+   user to, and confirm it starts. A branch that changes what users see is merged only if the
+   reviewer's report quotes `VISUAL OK` from `scripts/visual-check.mjs` and lists the screenshots it
+   inspected (see "Frontend visual check"); screens the script does not reach you check yourself in
+   the browser before merging. Never run two visual checks at the same time (fixed ports).
 9. **Final build.** After all subtasks are merged, run reviewer in FINAL_BUILD mode on `develop`.
    Route a failure to the owner of the failing part.
 
