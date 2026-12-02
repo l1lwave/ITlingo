@@ -21,9 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
  *       are inserted, topics with their course;</li>
  *   <li>existing starter topics without a course are linked to their starter course (an existing link
  *       is never changed);</li>
- *   <li>Russian fields that are still null on starter rows are filled.</li>
+ *   <li>Russian fields that are still null on starter rows are filled;</li>
+ *   <li>the position (learning order) of every starter topic is its index in the starter topic list; it is
+ *       set on insert and updated on existing starter topics when it is null or differs (plan O1).</li>
  * </ul>
- * Nothing is deleted, English text is never changed, and rows that are not starter content are never
+ * Nothing is deleted, no text is ever overwritten, and rows that are not starter content are never
  * touched. A second run changes nothing.
  */
 @Component
@@ -61,13 +63,17 @@ public class ContentSeeder implements CommandLineRunner {
     public void run(String... args) {
         Result r = upsert();
         log.info("Content seeder: inserted {} courses, {} topics, {} questions; set {} topic course links; "
-                        + "filled {} Russian fields",
-                r.coursesInserted(), r.topicsInserted(), r.questionsInserted(), r.linksSet(), r.russianFilled());
+                        + "filled {} Russian fields; set {} topic positions",
+                r.coursesInserted(), r.topicsInserted(), r.questionsInserted(), r.linksSet(), r.russianFilled(),
+                r.positionsSet());
     }
 
-    /** Counts of what one run changed. */
+    /**
+     * Counts of what one run changed. {@code positionsSet} counts existing topics whose position was set or
+     * corrected; inserted topics get their position on insert and are counted in {@code topicsInserted}.
+     */
     record Result(int coursesInserted, int topicsInserted, int questionsInserted, int linksSet,
-                  int russianFilled) {
+                  int russianFilled, int positionsSet) {
     }
 
     /**
@@ -80,6 +86,7 @@ public class ContentSeeder implements CommandLineRunner {
         int questionsInserted = 0;
         int linksSet = 0;
         int russianFilled = 0;
+        int positionsSet = 0;
 
         Map<String, Course> courseBySlug = new HashMap<>();
         for (int position = 0; position < starterCourses.size(); position++) {
@@ -95,7 +102,8 @@ public class ContentSeeder implements CommandLineRunner {
             courseBySlug.put(sc.slug(), course);
         }
 
-        for (StarterTopic st : starterTopics) {
+        for (int position = 0; position < starterTopics.size(); position++) {
+            StarterTopic st = starterTopics.get(position);
             Course course = null;
             if (st.course() != null) {
                 course = courseBySlug.get(st.course());
@@ -110,16 +118,18 @@ public class ContentSeeder implements CommandLineRunner {
             List<Question> existing;
             if (topic == null) {
                 topic = topics.save(new Topic(st.slug(), st.title(), st.description(),
-                        st.titleRu(), st.descriptionRu(), course));
+                        st.titleRu(), st.descriptionRu(), course, position));
                 topicsInserted++;
                 existing = List.of();
             } else {
                 boolean linked = topic.linkCourseIfMissing(course);
                 int topicFilled = topic.fillMissingRussian(st.titleRu(), st.descriptionRu());
-                if (linked || topicFilled > 0) {
+                boolean positioned = topic.updatePosition(position);
+                if (linked || topicFilled > 0 || positioned) {
                     topics.save(topic);
                 }
                 linksSet += linked ? 1 : 0;
+                positionsSet += positioned ? 1 : 0;
                 russianFilled += topicFilled;
                 existing = questions.findByTopicSlugOrderByIdAsc(st.slug());
             }
@@ -138,7 +148,8 @@ public class ContentSeeder implements CommandLineRunner {
                 }
             }
         }
-        return new Result(coursesInserted, topicsInserted, questionsInserted, linksSet, russianFilled);
+        return new Result(coursesInserted, topicsInserted, questionsInserted, linksSet, russianFilled,
+                positionsSet);
     }
 
     private static Question newQuestion(Topic topic, StarterQuestion sq) {

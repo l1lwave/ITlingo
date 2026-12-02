@@ -109,4 +109,17 @@ class TopicTest {
         assertThat(topic.linkCourseIfMissing(null)).isFalse();
         assertThat(topic.getCourse()).isSameAs(java);
     }
+
+    @Test
+    void shouldSetPositionWhenMissingOrDifferentAndReportNoChangeWhenEqual() {
+        Topic topic = new Topic("java", "Java Basics", "Core concepts");
+        assertThat(topic.getPosition()).isNull();
+
+        assertThat(topic.updatePosition(3)).isTrue();
+        assertThat(topic.getPosition()).isEqualTo(3);
+        assertThat(topic.updatePosition(3)).isFalse();
+        assertThat(topic.updatePosition(1)).isTrue();
+        assertThat(topic.getPosition()).isEqualTo(1);
+        assertThat(topic.getTitle()).isEqualTo("Java Basics");
+    }
 }

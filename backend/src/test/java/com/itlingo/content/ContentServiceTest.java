@@ -57,7 +57,7 @@ class ContentServiceTest {
     @Test
     void shouldListTopicsInEnglishWhenLangIsEn() {
         Topic topic = new Topic("java", "Java Basics", "Core concepts", "Основы Java", "Ключевые концепции");
-        when(topics.findAllByOrderByTitleAsc()).thenReturn(List.of(topic));
+        when(topics.findAll()).thenReturn(List.of(topic));
 
         List<TopicView> result = service.listTopics(Lang.EN);
 
@@ -66,9 +66,10 @@ class ContentServiceTest {
 
     @Test
     void shouldListTopicsInRussianWithEnglishFallbackWhenLangIsRu() {
-        Topic withRussian = new Topic("java", "Java Basics", "Core concepts", "Основы Java", "Ключевые концепции");
-        Topic withoutRussian = new Topic("git", "Git", "Version control", null, null);
-        when(topics.findAllByOrderByTitleAsc()).thenReturn(List.of(withRussian, withoutRussian));
+        Topic withRussian = new Topic("java", "Java Basics", "Core concepts", "Основы Java", "Ключевые концепции",
+                null, 0);
+        Topic withoutRussian = new Topic("git", "Git", "Version control", null, null, null, 1);
+        when(topics.findAll()).thenReturn(List.of(withRussian, withoutRussian));
 
         List<TopicView> result = service.listTopics(Lang.RU);
 
@@ -79,7 +80,7 @@ class ContentServiceTest {
 
     @Test
     void shouldReturnEmptyListWhenThereAreNoTopics() {
-        when(topics.findAllByOrderByTitleAsc()).thenReturn(List.of());
+        when(topics.findAll()).thenReturn(List.of());
 
         assertThat(service.listTopics(Lang.RU)).isEmpty();
     }
@@ -160,9 +161,10 @@ class ContentServiceTest {
 
     @Test
     void shouldMapEachTopicSlugToItsQuestionIdsInTopicOrder() {
-        Topic java = new Topic("java", "Java Basics", "Core concepts");
-        Topic git = new Topic("git", "Git", "Version control");
-        when(topics.findAllByOrderByTitleAsc()).thenReturn(List.of(java, git));
+        Topic java = new Topic("java", "Java Basics", "Core concepts", null, null, null, 0);
+        Topic git = new Topic("git", "Git", "Version control", null, null, null, 1);
+        // Returned in the wrong order: the service sorts by position.
+        when(topics.findAll()).thenReturn(List.of(git, java));
         when(questions.findByTopicSlugOrderByIdAsc("java"))
                 .thenReturn(List.of(question(7L, java), question(8L, java)));
         when(questions.findByTopicSlugOrderByIdAsc("git")).thenReturn(List.of());
@@ -176,7 +178,7 @@ class ContentServiceTest {
 
     @Test
     void shouldReturnEmptyMapWhenThereAreNoTopicsForQuestionIds() {
-        when(topics.findAllByOrderByTitleAsc()).thenReturn(List.of());
+        when(topics.findAll()).thenReturn(List.of());
 
         assertThat(service.questionIdsByTopic()).isEmpty();
         verify(questions, never()).findByTopicSlugOrderByIdAsc(anyString());
@@ -218,11 +220,11 @@ class ContentServiceTest {
     void shouldListOwnTopicsThenSharedTopicsForAProgrammingCourse() {
         Course java = new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0);
         when(courses.findBySlug("java")).thenReturn(Optional.of(java));
-        // The repository returns each group already ordered by English title.
-        when(topics.findByCourseSlugOrderByTitleAsc("java")).thenReturn(List.of(
+        // No positions: each group falls back to English title order.
+        when(topics.findByCourseSlug("java")).thenReturn(List.of(
                 new Topic("java", "Java Basics", "Core", "Основы Java", "Ядро", java),
                 new Topic("java-streams", "Streams", "Streams API", null, null, java)));
-        when(topics.findByCourseIsNullOrderByTitleAsc()).thenReturn(List.of(
+        when(topics.findByCourseIsNull()).thenReturn(List.of(
                 new Topic("git", "Git", "VCS", "Git", "СКВ"),
                 new Topic("sql", "SQL", "Queries", "SQL", "Запросы")));
 
@@ -238,8 +240,8 @@ class ContentServiceTest {
     void shouldListOnlySharedTopicsForAProgrammingCourseWithoutOwnTopics() {
         when(courses.findBySlug("python"))
                 .thenReturn(Optional.of(new Course("python", "Python", null, CourseKind.PROGRAMMING, 1)));
-        when(topics.findByCourseSlugOrderByTitleAsc("python")).thenReturn(List.of());
-        when(topics.findByCourseIsNullOrderByTitleAsc()).thenReturn(List.of(new Topic("git", "Git", "VCS")));
+        when(topics.findByCourseSlug("python")).thenReturn(List.of());
+        when(topics.findByCourseIsNull()).thenReturn(List.of(new Topic("git", "Git", "VCS")));
 
         assertThat(service.listTopics(Lang.EN, "python").orElseThrow())
                 .containsExactly(new TopicView("git", "Git", "VCS"));
@@ -249,14 +251,14 @@ class ContentServiceTest {
     void shouldListOnlyOwnTopicsForALanguageCourse() {
         Course english = new Course("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE, 3);
         when(courses.findBySlug("english-it")).thenReturn(Optional.of(english));
-        when(topics.findByCourseSlugOrderByTitleAsc("english-it")).thenReturn(List.of(
+        when(topics.findByCourseSlug("english-it")).thenReturn(List.of(
                 new Topic("it-vocabulary", "Core IT Vocabulary", "Words", "Базовая IT-лексика", "Слова", english)));
 
         Optional<List<TopicView>> result = service.listTopics(Lang.EN, "english-it");
 
         assertThat(result.orElseThrow()).containsExactly(
                 new TopicView("it-vocabulary", "Core IT Vocabulary", "Words"));
-        verify(topics, never()).findByCourseIsNullOrderByTitleAsc();
+        verify(topics, never()).findByCourseIsNull();
     }
 
     @Test
@@ -264,7 +266,68 @@ class ContentServiceTest {
         when(courses.findBySlug("cobol")).thenReturn(Optional.empty());
 
         assertThat(service.listTopics(Lang.EN, "cobol")).isEmpty();
-        verify(topics, never()).findByCourseSlugOrderByTitleAsc(anyString());
-        verify(topics, never()).findByCourseIsNullOrderByTitleAsc();
+        verify(topics, never()).findByCourseSlug(anyString());
+        verify(topics, never()).findByCourseIsNull();
+    }
+
+    private static Topic topic(String slug, String title, Course course, Integer position) {
+        return new Topic(slug, title, title + " description", null, null, course, position);
+    }
+
+    @Test
+    void shouldOrderAllTopicsByPositionWithNullsLastThenByEnglishTitle() {
+        when(topics.findAll()).thenReturn(List.of(
+                topic("zeta-custom", "Zeta", null, null),
+                topic("alpha-custom", "Alpha", null, null),
+                topic("second", "Second", null, 1),
+                topic("first", "Zz first", null, 0),
+                topic("tie-b", "B tie", null, 2),
+                topic("tie-a", "A tie", null, 2)));
+
+        assertThat(service.listTopics(Lang.EN)).extracting(TopicView::slug)
+                .containsExactly("first", "second", "tie-a", "tie-b", "alpha-custom", "zeta-custom");
+    }
+
+    @Test
+    void shouldUseTheSameOrderForQuestionIdsAsForTheTopicList() {
+        when(topics.findAll()).thenReturn(List.of(
+                topic("custom", "Aaa custom", null, null),
+                topic("js-async", "Async JavaScript", null, 7),
+                topic("js-basics", "JavaScript Basics", null, 6)));
+        when(questions.findByTopicSlugOrderByIdAsc(anyString())).thenReturn(List.of());
+
+        assertThat(service.questionIdsByTopic().keySet()).containsExactly("js-basics", "js-async", "custom");
+        assertThat(service.listTopics(Lang.EN)).extracting(TopicView::slug)
+                .containsExactly("js-basics", "js-async", "custom");
+    }
+
+    @Test
+    void shouldListJavaScriptBasicsBeforeAsyncThenSharedTopicsInStarterOrder() {
+        Course js = new Course("javascript", "JavaScript", "JavaScript", CourseKind.PROGRAMMING, 2);
+        when(courses.findBySlug("javascript")).thenReturn(Optional.of(js));
+        when(topics.findByCourseSlug("javascript")).thenReturn(List.of(
+                topic("js-async", "Async JavaScript", js, 7),
+                topic("js-basics", "JavaScript Basics", js, 6)));
+        when(topics.findByCourseIsNull()).thenReturn(List.of(
+                topic("git", "Git", null, 3),
+                topic("custom", "Aaa custom", null, null),
+                topic("networking", "Networking", null, 2),
+                topic("sql", "SQL", null, 1)));
+
+        assertThat(service.listTopics(Lang.EN, "javascript").orElseThrow()).extracting(TopicView::slug)
+                .containsExactly("js-basics", "js-async", "sql", "networking", "git", "custom");
+    }
+
+    @Test
+    void shouldListEnglishForItTopicsInLearningOrder() {
+        Course english = new Course("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE, 3);
+        when(courses.findBySlug("english-it")).thenReturn(Optional.of(english));
+        when(topics.findByCourseSlug("english-it")).thenReturn(List.of(
+                topic("interview-english", "Interview Phrases", english, 10),
+                topic("it-teamwork", "Teamwork and Git", english, 9),
+                topic("it-vocabulary", "Core IT Vocabulary", english, 8)));
+
+        assertThat(service.listTopics(Lang.EN, "english-it").orElseThrow()).extracting(TopicView::slug)
+                .containsExactly("it-vocabulary", "it-teamwork", "interview-english");
     }
 }
