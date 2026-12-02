@@ -125,7 +125,7 @@ function PathRow({ node, offset, isCurrent }: RowProps) {
       <div className="path-cell" style={{ '--offset': `${offset}px` } as CSSProperties}>
         {isCurrent && <span className="path-bubble" aria-hidden="true">{t('path.start')}</span>}
         <Link
-          className={`path-node path-node-${node.state}`}
+          className={`path-node path-node-${node.state}${isCurrent ? ' path-node--current' : ''}`}
           to={`/topics/${encodeURIComponent(node.slug)}`}
           aria-label={nodeLabel(t, node)}
         >
