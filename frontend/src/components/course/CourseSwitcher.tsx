@@ -10,10 +10,13 @@ const EMPTY = '–';
 // Top-left of the stats row: the current course as a button that opens the course sheet.
 export default function CourseSwitcher() {
   const { t } = useI18n();
-  const { course } = useCourse();
+  const { status, course } = useCourse();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
+
+  // No courses (request failed or none exist): no switcher, the header shows streak and XP only.
+  if (status === 'unavailable') return null;
 
   return (
     <>

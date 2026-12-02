@@ -3,4 +3,4 @@
 //   const { courses, course, setCourse } = useCourse();
 export { default as CourseProvider } from './CourseProvider';
 export { default as CourseSwitcher } from './CourseSwitcher';
-export { useCourse, type CourseValue } from './courseContext';
+export { useCourse, type CourseStatus, type CourseValue } from './courseContext';

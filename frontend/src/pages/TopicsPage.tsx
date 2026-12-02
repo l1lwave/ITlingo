@@ -50,24 +50,26 @@ function nodeLabel(t: Translate, node: PathNode): string {
 // Topic path (mock screen 1): a banner for the current topic, then one round node per topic.
 export default function TopicsPage({ session }: Props) {
   const { lang, t } = useI18n();
-  const { course } = useCourse();
-  const courseSlug = course?.slug;
-  // Nodes are tagged with the language and course they were loaded for, so a previous
+  const { status, course } = useCourse();
+  // Course mode when courses are ready; all topics when they are unavailable (no course param);
+  // nothing while the courses are still loading.
+  const scope = status === 'ready' ? course?.slug : undefined;
+  const requestKey = status === 'loading' ? null : `${lang}:${scope ?? 'all'}`;
+  // Nodes are tagged with the language and scope they were loaded for, so a previous
   // course's path is never shown while the new one loads.
-  const requestKey = `${lang}:${courseSlug ?? ''}`;
   const [loaded, setLoaded] = useState<{ key: string; nodes: PathNode[] } | null>(null);
-  const nodes = loaded?.key === requestKey ? loaded.nodes : [];
+  const nodes = requestKey !== null && loaded?.key === requestKey ? loaded.nodes : [];
   const [error, setError] = useState<string | null>(null);
 
   // Topics depend on the language and the chosen course, progress on the session; a stale response
   // is ignored. Progress is joined only with the listed topics (buildPath), so other topics are hidden.
   useEffect(() => {
-    if (!courseSlug) return;
+    if (requestKey === null) return;
     let cancelled = false;
-    Promise.all([api.topics(lang, courseSlug), api.progress(session.token)])
+    Promise.all([api.topics(lang, scope), api.progress(session.token)])
       .then(([topics, progress]) => {
         if (cancelled) return;
-        setLoaded({ key: `${lang}:${courseSlug}`, nodes: buildPath(topics, progress) });
+        setLoaded({ key: requestKey, nodes: buildPath(topics, progress) });
         setError(null);
       })
       .catch((e: Error) => {
@@ -76,7 +78,7 @@ export default function TopicsPage({ session }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lang, courseSlug, session.token]);
+  }, [lang, scope, requestKey, session.token]);
 
   const currentIndex = nodes.findIndex((node) => node.state !== 'done');
   const current = currentIndex >= 0 ? nodes[currentIndex] : null;
