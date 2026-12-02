@@ -6,18 +6,26 @@ type Props = {
   selected: number | null;
   // Set after checking; locks the options and marks the correct and the picked wrong one.
   result: AnswerResult | null;
+  // True for English-for-IT courses: the option text uses the UI font instead of monospace.
+  plainText: boolean;
   onSelect: (index: number) => void;
 };
 
 // Option cards of the quiz (mock screen 2). Pure presentation.
-export default function QuizOptions({ options, selected, result, onSelect }: Props) {
+export default function QuizOptions({ options, selected, result, plainText, onSelect }: Props) {
   return (
     <ul className="quiz-options">
       {options.map((opt, i) => {
         const isCorrect = result !== null && i === result.correctIndex;
         const isWrong = result !== null && !result.correct && i === selected;
         const isSelected = result === null && i === selected;
-        const classes = ['quiz-option', isSelected && 'is-selected', isCorrect && 'is-correct', isWrong && 'is-wrong']
+        const classes = [
+          'quiz-option',
+          plainText && 'quiz-option--text',
+          isSelected && 'is-selected',
+          isCorrect && 'is-correct',
+          isWrong && 'is-wrong',
+        ]
           .filter(Boolean)
           .join(' ');
         // The mark repeats the colour state with a shape: check, cross or number.

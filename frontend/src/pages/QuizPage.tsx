@@ -5,6 +5,7 @@ import LessonComplete from '../components/lesson/LessonComplete';
 import QuizOptions from '../components/lesson/QuizOptions';
 import QuizResultPanel from '../components/lesson/QuizResultPanel';
 import StreakScreen from '../components/lesson/StreakScreen';
+import { useCourse } from '../components/course';
 import { useLessonSession } from '../hooks/useLessonSession';
 import { useI18n } from '../i18n';
 import './quiz.css';
@@ -15,6 +16,9 @@ type Props = { session: Session };
 export default function QuizPage({ session }: Props) {
   const { slug = '' } = useParams();
   const { t } = useI18n();
+  const { course } = useCourse();
+  // English-for-IT options read as plain text; programming options keep the monospace font.
+  const plainText = course?.kind === 'LANGUAGE';
   const {
     questions, current, index, selected, setSelected, result, run, submitting, error,
     loading, topicTitle, summary, streakShown, panelButton, check, next, finish, closeStreak,
@@ -64,6 +68,7 @@ export default function QuizPage({ session }: Props) {
         options={current.options}
         selected={selected}
         result={result}
+        plainText={plainText}
         onSelect={setSelected}
       />
 

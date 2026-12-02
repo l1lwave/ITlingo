@@ -167,6 +167,14 @@
   box-shadow: inset 0 0 0 2px var(--red), 0 4px 0 var(--red-dark);
 }
 
+/* English-for-IT courses: plain UI font (Inter, see App.tsx) instead of monospace. */
+.quiz-screen .quiz-option.quiz-option--text {
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
 .quiz-option-mark {
   display: grid;
   flex-shrink: 0;
