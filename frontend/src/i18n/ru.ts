@@ -72,7 +72,7 @@ const ru: RussianMessages = {
   'profile.language': 'Язык',
 
   'complete.title': 'Урок пройден!',
-  'complete.subtitle': 'Тема «{topic}» пройдена.',
+  'complete.subtitle': 'Вы закончили урок «{topic}».',
   'complete.xp': 'Всего XP',
   'complete.accuracy': 'Точность',
   'complete.time': 'Время',

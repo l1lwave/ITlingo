@@ -27,12 +27,14 @@ export default function LessonComplete({ topic, summary, onContinue }: Props) {
 
   return (
     <section className="lesson-complete">
-      <div className="lesson-confetti" aria-hidden="true">
-        {CONFETTI.map((piece) => (
-          <span key={piece} />
-        ))}
+      <div className="lesson-hero">
+        <div className="lesson-confetti" aria-hidden="true">
+          {CONFETTI.map((piece) => (
+            <span key={piece} />
+          ))}
+        </div>
+        <Byte mood="joy" size={200} animated className="lesson-byte" />
       </div>
-      <Byte mood="joy" size={200} animated className="lesson-byte" />
       <h1 className="lesson-title">{t('complete.title')}</h1>
       <p className="lesson-subtitle">{t('complete.subtitle', { topic })}</p>
 

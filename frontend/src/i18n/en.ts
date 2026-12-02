@@ -74,7 +74,7 @@ const en = {
   'profile.language': 'Language',
 
   'complete.title': 'Lesson complete!',
-  'complete.subtitle': 'You finished “{topic}”.',
+  'complete.subtitle': 'You finished the “{topic}” lesson.',
   'complete.xp': 'Total XP',
   'complete.accuracy': 'Accuracy',
   'complete.time': 'Time',
