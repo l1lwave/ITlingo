@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.itlingo.content.ContentService.AnswerKey;
+import com.itlingo.content.ContentService.CourseView;
 import com.itlingo.content.ContentService.QuestionView;
 import com.itlingo.content.ContentService.TopicView;
 import java.lang.reflect.RecordComponent;
@@ -26,6 +27,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 class ContentServiceTest {
 
     @Mock
+    private CourseRepository courses;
+
+    @Mock
     private TopicRepository topics;
 
     @Mock
@@ -36,7 +40,7 @@ class ContentServiceTest {
     // Created per test, so no state is shared between tests.
     @BeforeEach
     void setUp() {
-        service = new ContentService(topics, questions);
+        service = new ContentService(courses, topics, questions);
     }
 
     private static Question question(long id, Topic topic) {
@@ -186,5 +190,81 @@ class ContentServiceTest {
                 .toList();
 
         assertThat(components).containsExactly("id", "prompt", "options");
+    }
+
+    @Test
+    void shouldListCoursesInPositionOrderWithLocalizedTitles() {
+        when(courses.findAllByOrderByPositionAsc()).thenReturn(List.of(
+                new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0),
+                new Course("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE, 3)));
+
+        assertThat(service.listCourses(Lang.RU)).containsExactly(
+                new CourseView("java", "Java", CourseKind.PROGRAMMING),
+                new CourseView("english-it", "Английский для IT", CourseKind.LANGUAGE));
+        assertThat(service.listCourses(Lang.EN)).extracting(CourseView::title)
+                .containsExactly("Java", "English for IT");
+    }
+
+    @Test
+    void shouldFallBackToEnglishCourseTitleWhenRussianIsMissing() {
+        when(courses.findAllByOrderByPositionAsc()).thenReturn(List.of(
+                new Course("python", "Python", null, CourseKind.PROGRAMMING, 1)));
+
+        assertThat(service.listCourses(Lang.RU)).containsExactly(
+                new CourseView("python", "Python", CourseKind.PROGRAMMING));
+    }
+
+    @Test
+    void shouldListOwnTopicsThenSharedTopicsForAProgrammingCourse() {
+        Course java = new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0);
+        when(courses.findBySlug("java")).thenReturn(Optional.of(java));
+        // The repository returns each group already ordered by English title.
+        when(topics.findByCourseSlugOrderByTitleAsc("java")).thenReturn(List.of(
+                new Topic("java", "Java Basics", "Core", "Основы Java", "Ядро", java),
+                new Topic("java-streams", "Streams", "Streams API", null, null, java)));
+        when(topics.findByCourseIsNullOrderByTitleAsc()).thenReturn(List.of(
+                new Topic("git", "Git", "VCS", "Git", "СКВ"),
+                new Topic("sql", "SQL", "Queries", "SQL", "Запросы")));
+
+        Optional<List<TopicView>> result = service.listTopics(Lang.RU, "java");
+
+        assertThat(result.orElseThrow()).extracting(TopicView::slug)
+                .containsExactly("java", "java-streams", "git", "sql");
+        assertThat(result.get().get(0).title()).isEqualTo("Основы Java");
+        assertThat(result.get().get(1).title()).isEqualTo("Streams");
+    }
+
+    @Test
+    void shouldListOnlySharedTopicsForAProgrammingCourseWithoutOwnTopics() {
+        when(courses.findBySlug("python"))
+                .thenReturn(Optional.of(new Course("python", "Python", null, CourseKind.PROGRAMMING, 1)));
+        when(topics.findByCourseSlugOrderByTitleAsc("python")).thenReturn(List.of());
+        when(topics.findByCourseIsNullOrderByTitleAsc()).thenReturn(List.of(new Topic("git", "Git", "VCS")));
+
+        assertThat(service.listTopics(Lang.EN, "python").orElseThrow())
+                .containsExactly(new TopicView("git", "Git", "VCS"));
+    }
+
+    @Test
+    void shouldListOnlyOwnTopicsForALanguageCourse() {
+        Course english = new Course("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE, 3);
+        when(courses.findBySlug("english-it")).thenReturn(Optional.of(english));
+        when(topics.findByCourseSlugOrderByTitleAsc("english-it")).thenReturn(List.of(
+                new Topic("it-vocabulary", "Core IT Vocabulary", "Words", "Базовая IT-лексика", "Слова", english)));
+
+        Optional<List<TopicView>> result = service.listTopics(Lang.EN, "english-it");
+
+        assertThat(result.orElseThrow()).containsExactly(
+                new TopicView("it-vocabulary", "Core IT Vocabulary", "Words"));
+        verify(topics, never()).findByCourseIsNullOrderByTitleAsc();
+    }
+
+    @Test
+    void shouldReturnEmptyOptionalWhenCourseSlugIsUnknown() {
+        when(courses.findBySlug("cobol")).thenReturn(Optional.empty());
+
+        assertThat(service.listTopics(Lang.EN, "cobol")).isEmpty();
+        verify(topics, never()).findByCourseSlugOrderByTitleAsc(anyString());
+        verify(topics, never()).findByCourseIsNullOrderByTitleAsc();
     }
 }

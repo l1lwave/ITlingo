@@ -2,9 +2,12 @@ package com.itlingo.content;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -30,6 +33,12 @@ public class Topic {
     @Column(name = "description_ru", length = 500)
     private String descriptionRu;
 
+    // Nullable: a topic without a course is a shared programming topic (ADR 0005). Added to existing
+    // databases as a nullable column by ddl-auto: update, so old rows stay valid.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "course_id")
+    private Course course;
+
     protected Topic() {
     }
 
@@ -38,6 +47,12 @@ public class Topic {
     }
 
     public Topic(String slug, String title, String description, String titleRu, String descriptionRu) {
+        this(slug, title, description, titleRu, descriptionRu, null);
+    }
+
+    public Topic(String slug, String title, String description, String titleRu, String descriptionRu,
+                 Course course) {
+        this.course = course;
         this.slug = slug;
         this.title = title;
         this.description = description;
@@ -51,6 +66,8 @@ public class Topic {
     public String getDescription() { return description; }
     public String getTitleRu() { return titleRu; }
     public String getDescriptionRu() { return descriptionRu; }
+    /** The course, or null for a shared programming topic. Lazy: use inside a transaction. */
+    public Course getCourse() { return course; }
 
     public String title(Lang lang) {
         return lang.pick(title, titleRu);
@@ -76,5 +93,18 @@ public class Topic {
             filled++;
         }
         return filled;
+    }
+
+    /**
+     * Links the topic to a course only if it has none yet; an existing link is never changed.
+     *
+     * @return true if the link was set
+     */
+    boolean linkCourseIfMissing(Course newCourse) {
+        if (course == null && newCourse != null) {
+            course = newCourse;
+            return true;
+        }
+        return false;
     }
 }

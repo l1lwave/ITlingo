@@ -2,6 +2,7 @@ package com.itlingo.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.itlingo.content.StarterContent.StarterCourse;
 import com.itlingo.content.StarterContent.StarterQuestion;
 import com.itlingo.content.StarterContent.StarterTopic;
 import java.util.List;
@@ -55,5 +56,38 @@ class StarterContentTest {
                 .collect(Collectors.toList());
 
         assertThat(blank).isEmpty();
+    }
+
+    @Test
+    void shouldHaveTheFourCoursesOfAdr0005InOrder() {
+        assertThat(StarterContent.COURSES)
+                .extracting(StarterCourse::slug, StarterCourse::kind)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("java", CourseKind.PROGRAMMING),
+                        org.assertj.core.groups.Tuple.tuple("python", CourseKind.PROGRAMMING),
+                        org.assertj.core.groups.Tuple.tuple("javascript", CourseKind.PROGRAMMING),
+                        org.assertj.core.groups.Tuple.tuple("english-it", CourseKind.LANGUAGE));
+        assertThat(StarterContent.COURSES.get(3).titleRu()).isEqualTo("Английский для IT");
+        StarterContent.COURSES.forEach(c -> assertThat(c.titleRu()).as("titleRu of %s", c.slug()).isNotBlank());
+    }
+
+    @Test
+    void shouldReferToAKnownCourseOrSharedFromEveryStarterTopic() {
+        List<String> courseSlugs = StarterContent.COURSES.stream().map(StarterCourse::slug).toList();
+
+        for (StarterTopic topic : StarterContent.TOPICS) {
+            if (topic.course() != null) {
+                assertThat(courseSlugs).as("course of %s", topic.slug()).contains(topic.course());
+            }
+        }
+    }
+
+    @Test
+    void shouldAssignStarterTopicsToCoursesAsInAdr0005() {
+        assertThat(StarterContent.TOPICS.stream().filter(t -> t.slug().equals("java")).findFirst().orElseThrow()
+                .course()).isEqualTo("java");
+        StarterContent.TOPICS.stream()
+                .filter(t -> List.of("sql", "networking", "git").contains(t.slug()))
+                .forEach(t -> assertThat(t.course()).as("course of %s", t.slug()).isNull());
     }
 }

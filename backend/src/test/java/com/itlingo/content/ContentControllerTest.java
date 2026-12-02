@@ -1,6 +1,9 @@
 package com.itlingo.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.itlingo.auth.security.JwtUtil;
 import com.itlingo.auth.security.SecurityConfig;
 import com.itlingo.auth.security.UserDetailsServiceImpl;
+import com.itlingo.content.ContentService.CourseView;
 import com.itlingo.content.ContentService.QuestionView;
 import com.itlingo.content.ContentService.TopicView;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +28,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 // Slice test: the real SecurityConfig and JwtAuthFilter run; JwtUtil and UserDetailsServiceImpl are mocks.
-// Anonymous requests reach these public endpoints because they are permitted for GET /api/topics/**.
+// Anonymous requests reach these public endpoints because GET /api/topics/** and GET /api/courses are
+// permitted; no test sends a token.
 @WebMvcTest(ContentController.class)
 @Import(SecurityConfig.class)
 class ContentControllerTest {
@@ -145,5 +150,72 @@ class ContentControllerTest {
 
         mockMvc.perform(get("/api/topics/missing/questions"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturnCoursesWithKindWithoutATokenWhenLangIsRu() throws Exception {
+        when(contentService.listCourses(Lang.RU)).thenReturn(List.of(
+                new CourseView("java", "Java", CourseKind.PROGRAMMING),
+                new CourseView("english-it", "Английский для IT", CourseKind.LANGUAGE)));
+
+        mockMvc.perform(get("/api/courses").param("lang", "ru"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].slug").value("java"))
+                .andExpect(jsonPath("$[0].kind").value("PROGRAMMING"))
+                .andExpect(jsonPath("$[1].slug").value("english-it"))
+                .andExpect(jsonPath("$[1].title").value("Английский для IT"))
+                .andExpect(jsonPath("$[1].kind").value("LANGUAGE"));
+        verify(contentService).listCourses(Lang.RU);
+    }
+
+    @Test
+    void shouldDefaultCoursesToEnglishWhenLangIsOmitted() throws Exception {
+        when(contentService.listCourses(Lang.EN))
+                .thenReturn(List.of(new CourseView("english-it", "English for IT", CourseKind.LANGUAGE)));
+
+        mockMvc.perform(get("/api/courses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("English for IT"));
+        verify(contentService).listCourses(Lang.EN);
+    }
+
+    @Test
+    void shouldReturnTopicsOfACourseWhenCourseIsGiven() throws Exception {
+        when(contentService.listTopics(Lang.RU, "java")).thenReturn(Optional.of(List.of(
+                new TopicView("java", "Основы Java", "Ядро"),
+                new TopicView("git", "Git", "СКВ"))));
+
+        mockMvc.perform(get("/api/topics").param("lang", "ru").param("course", "java"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].slug").value("java"))
+                .andExpect(jsonPath("$[1].slug").value("git"));
+        verify(contentService).listTopics(Lang.RU, "java");
+        verify(contentService, never()).listTopics(any(Lang.class));
+    }
+
+    @Test
+    void shouldReturn404WhenCourseIsUnknown() throws Exception {
+        when(contentService.listTopics(Lang.EN, "cobol")).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/topics").param("course", "cobol"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturnAllTopicsWhenCourseIsBlank() throws Exception {
+        when(contentService.listTopics(Lang.EN)).thenReturn(List.of(new TopicView("git", "Git", "VCS")));
+
+        mockMvc.perform(get("/api/topics").param("course", " "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].slug").value("git"));
+        verify(contentService, never()).listTopics(any(Lang.class), anyString());
+    }
+
+    @Test
+    void shouldNotPermitAnonymousWritesToCourses() throws Exception {
+        // Only GET is public; any other method needs a token (403 for anonymous, see known debt).
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/courses"))
+                .andExpect(status().isForbidden());
     }
 }

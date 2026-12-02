@@ -92,4 +92,21 @@ class TopicTest {
         assertThat(topic.getTitleRu()).isNull();
         assertThat(topic.getDescriptionRu()).isNull();
     }
+
+    @Test
+    void shouldHaveNoCourseByDefault() {
+        assertThat(new Topic("git", "Git", "Version control").getCourse()).isNull();
+    }
+
+    @Test
+    void shouldLinkCourseOnlyWhenTopicHasNone() {
+        Course java = new Course("java", "Java", "Java", CourseKind.PROGRAMMING, 0);
+        Course python = new Course("python", "Python", "Python", CourseKind.PROGRAMMING, 1);
+        Topic topic = new Topic("java", "Java Basics", "Core concepts");
+
+        assertThat(topic.linkCourseIfMissing(java)).isTrue();
+        assertThat(topic.linkCourseIfMissing(python)).isFalse();
+        assertThat(topic.linkCourseIfMissing(null)).isFalse();
+        assertThat(topic.getCourse()).isSameAs(java);
+    }
 }
