@@ -183,7 +183,7 @@ a.path-banner:active {
     var(--teal) var(--pct, 0%),
     var(--line) var(--pct, 0%)
   );
-  -webkit-mask: radial-gradient(circle closest-side, transparent calc(50% - 7px), #000 calc(50% - 6px));
-          mask: radial-gradient(circle closest-side, transparent calc(50% - 7px), #000 calc(50% - 6px));
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+          mask: radial-gradient(circle closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
   pointer-events: none;
 }
