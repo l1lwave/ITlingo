@@ -284,7 +284,7 @@ class ProgressControllerTest {
         givenValidTokenForUser();
         when(progressService.submitTextAnswer(USER, 5L, "I fixed a bug", Lang.RU))
                 .thenReturn(new ProgressService.AnswerResult(true, -1, "Прошедшее время.", 10, 10, 1, 100,
-                        "I fixed a bug."));
+                        "I fixed a bug.", true));
 
         mockMvc.perform(authorized(post("/api/answers").param("lang", "ru").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"questionId\":5,\"text\":\"I fixed a bug\"}")))
@@ -292,7 +292,8 @@ class ProgressControllerTest {
                 .andExpect(jsonPath("$.correct").value(true))
                 .andExpect(jsonPath("$.correctIndex").value(-1))
                 .andExpect(jsonPath("$.score").value(100))
-                .andExpect(jsonPath("$.expected").value("I fixed a bug."));
+                .andExpect(jsonPath("$.expected").value("I fixed a bug."))
+                .andExpect(jsonPath("$.articleOnly").value(true));
         verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
     }
 
@@ -305,7 +306,8 @@ class ProgressControllerTest {
         mockMvc.perform(authorized(postAnswer(VALID_BODY)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.score").isEmpty())
-                .andExpect(jsonPath("$.expected").isEmpty());
+                .andExpect(jsonPath("$.expected").isEmpty())
+                .andExpect(jsonPath("$.articleOnly").value(false));
         verify(progressService, never()).submitTextAnswer(anyString(), anyLong(), anyString(), any());
     }
 

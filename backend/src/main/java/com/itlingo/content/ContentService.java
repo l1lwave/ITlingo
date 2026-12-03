@@ -202,7 +202,7 @@ public class ContentService {
                 .filter(q -> q.getType() == QuestionType.TRANSLATE)
                 .map(q -> {
                     AnswerGrader.Grade grade = AnswerGrader.grade(text, q.getAcceptedAnswers());
-                    return new TextGrade(grade.score(), grade.passed(), grade.expected());
+                    return new TextGrade(grade.score(), grade.passed(), grade.expected(), grade.articleOnly());
                 });
     }
 
@@ -253,8 +253,9 @@ public class ContentService {
 
     /**
      * Result of grading a text answer: score 0..100, whether it passes (score at least
-     * {@link AnswerGrader#PASS_SCORE}), and the closest accepted answer (null only for broken data).
+     * {@link AnswerGrader#PASS_SCORE}), the closest accepted answer (null only for broken data), and
+     * whether the answer differs from it only in the articles "a", "an", "the" (for the hint, E4).
      */
-    public record TextGrade(int score, boolean passed, String expected) {
+    public record TextGrade(int score, boolean passed, String expected, boolean articleOnly) {
     }
 }
