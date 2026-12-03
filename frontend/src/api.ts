@@ -36,7 +36,13 @@ export type AnswerResult = {
   // TRANSLATE only (correctIndex is then -1): match 0-100 and the closest accepted answer; null otherwise.
   score?: number | null;
   expected?: string | null;
+  // TRANSLATE only: passed, but differs from the closest accepted answer only by a/an/the.
+  // Always set on the client: answer() and answerText() default it to false when missing.
+  articleOnly: boolean;
 };
+// Wire shape of POST /api/answers: older backends do not send articleOnly.
+type AnswerResponse = Omit<AnswerResult, 'articleOnly'> & { articleOnly?: boolean | null };
+const toAnswerResult = (r: AnswerResponse): AnswerResult => ({ ...r, articleOnly: r.articleOnly === true });
 // Longest text answer the backend accepts (Question.MAX_ANSWER_LENGTH).
 export const MAX_ANSWER_LENGTH = 500;
 export type Stats = { xp: number; streakDays: number };
@@ -102,18 +108,18 @@ export const api = {
   questions: (slug: string, lang: Lang = 'en') =>
     request<Question[]>(`/api/topics/${encodeURIComponent(slug)}/questions?${langQuery(lang)}`),
   answer: (token: string, questionId: number, selectedIndex: number, lang: Lang = 'en') =>
-    request<AnswerResult>(
+    request<AnswerResponse>(
       `/api/answers?${langQuery(lang)}`,
       { method: 'POST', body: JSON.stringify({ questionId, selectedIndex }) },
       token,
-    ),
+    ).then(toAnswerResult),
   // TRANSLATE answer: non-blank text, at most MAX_ANSWER_LENGTH characters (400 otherwise).
   answerText: (token: string, questionId: number, text: string, lang: Lang = 'en') =>
-    request<AnswerResult>(
+    request<AnswerResponse>(
       `/api/answers?${langQuery(lang)}`,
       { method: 'POST', body: JSON.stringify({ questionId, text }) },
       token,
-    ),
+    ).then(toAnswerResult),
   // Oldest mistake first, at most 20. Without a course, mistakes from all topics.
   mistakes: (token: string, lang: Lang = 'en', course?: string) =>
     request<MistakeQuestion[]>(

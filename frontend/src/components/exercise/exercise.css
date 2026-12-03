@@ -161,6 +161,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.exercise-article-hint {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: inherit;
+}
+
 .exercise-answers {
   margin: 8px 0 0;
 }

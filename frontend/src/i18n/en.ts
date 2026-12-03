@@ -121,6 +121,7 @@ const en = {
   'exercise.yourAnswer': 'Your answer',
   'exercise.expected': 'Correct answer',
   'exercise.score': 'Match: {score}%',
+  'exercise.articleHint': 'Check your articles: a / an / the',
 } as const satisfies Record<string, string | EnPlural>;
 
 export type MessageKey = keyof typeof en;
