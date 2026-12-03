@@ -116,7 +116,7 @@ public class ContentService {
                 .map(byId::get)
                 .filter(q -> q != null)
                 .map(q -> new TopicQuestionView(q.getId(), q.prompt(lang), q.optionTexts(lang),
-                        q.getTopic().getSlug()))
+                        q.getTopic().getSlug(), q.getType(), q.getDirection(), q.getAudioText()))
                 .toList();
     }
 
@@ -157,7 +157,8 @@ public class ContentService {
             return Optional.empty();
         }
         return Optional.of(questions.findByTopicSlugOrderByIdAsc(slug).stream()
-                .map(q -> new QuestionView(q.getId(), q.prompt(lang), q.optionTexts(lang)))
+                .map(q -> new QuestionView(q.getId(), q.prompt(lang), q.optionTexts(lang), q.getType(),
+                        q.getDirection(), q.getAudioText()))
                 .toList());
     }
 
@@ -177,11 +178,32 @@ public class ContentService {
         return result;
     }
 
-    /** Answer key for grading. Contains the correct answer, so it must never be sent to clients. */
+    /**
+     * Answer key for grading. Contains the correct answer, so it must never be sent to clients. For a
+     * TRANSLATE question the correct index is -1 and the option count 0; use {@link #gradeText} instead.
+     */
     @Transactional(readOnly = true)
     public Optional<AnswerKey> findAnswerKey(long questionId, Lang lang) {
         return questions.findById(questionId)
-                .map(q -> new AnswerKey(q.getCorrectIndex(), q.explanation(lang), q.getOptions().size()));
+                .map(q -> new AnswerKey(q.getCorrectIndex(), q.explanation(lang), q.getOptions().size(),
+                        q.getType()));
+    }
+
+    /**
+     * Grades a free-text answer to a TRANSLATE question against its accepted answers (ADR 0007). Grading
+     * lives here so that the progress module never sees the accepted answers list; only the closest one is
+     * returned (as {@code expected}), which is shown to the learner after answering.
+     *
+     * @return empty when the question does not exist or is not a TRANSLATE question
+     */
+    @Transactional(readOnly = true)
+    public Optional<TextGrade> gradeText(long questionId, String text) {
+        return questions.findById(questionId)
+                .filter(q -> q.getType() == QuestionType.TRANSLATE)
+                .map(q -> {
+                    AnswerGrader.Grade grade = AnswerGrader.grade(text, q.getAcceptedAnswers());
+                    return new TextGrade(grade.score(), grade.passed(), grade.expected());
+                });
     }
 
     /** {@code kind} is serialized as "PROGRAMMING" or "LANGUAGE". */
@@ -191,17 +213,48 @@ public class ContentService {
     public record TopicView(String slug, String title, String description) {
     }
 
-    /** Question as shown to the learner. The correct answer is not included. */
-    public record QuestionView(long id, String prompt, List<String> options) {
+    /**
+     * Question as shown to the learner. The correct answer (index or accepted translations) is not
+     * included. {@code options} is empty for TRANSLATE; {@code direction} is set only for TRANSLATE and
+     * {@code audioText} only for LISTEN (ADR 0007).
+     */
+    public record QuestionView(long id, String prompt, List<String> options, QuestionType type,
+                               TranslationDirection direction, String audioText) {
+
+        /** A CHOICE question. */
+        public QuestionView(long id, String prompt, List<String> options) {
+            this(id, prompt, options, QuestionType.CHOICE, null, null);
+        }
     }
 
-    /** A question as shown to the learner plus the slug of its topic. The correct answer is not included. */
-    public record TopicQuestionView(long id, String prompt, List<String> options, String topicSlug) {
+    /**
+     * A question as shown to the learner plus the slug of its topic; the other fields are as in
+     * {@link QuestionView}. The correct answer is not included.
+     */
+    public record TopicQuestionView(long id, String prompt, List<String> options, String topicSlug,
+                                    QuestionType type, TranslationDirection direction, String audioText) {
+
+        /** A CHOICE question. */
+        public TopicQuestionView(long id, String prompt, List<String> options, String topicSlug) {
+            this(id, prompt, options, topicSlug, QuestionType.CHOICE, null, null);
+        }
     }
 
     public record FlashcardView(String slug, String term, String meaning, String example) {
     }
 
-    public record AnswerKey(int correctIndex, String explanation, int optionCount) {
+    public record AnswerKey(int correctIndex, String explanation, int optionCount, QuestionType type) {
+
+        /** Key of a CHOICE question. */
+        public AnswerKey(int correctIndex, String explanation, int optionCount) {
+            this(correctIndex, explanation, optionCount, QuestionType.CHOICE);
+        }
+    }
+
+    /**
+     * Result of grading a text answer: score 0..100, whether it passes (score at least
+     * {@link AnswerGrader#PASS_SCORE}), and the closest accepted answer (null only for broken data).
+     */
+    public record TextGrade(int score, boolean passed, String expected) {
     }
 }

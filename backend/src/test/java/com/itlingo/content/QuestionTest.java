@@ -145,4 +145,70 @@ class QuestionTest {
         assertThat(question.getPromptRu()).isNull();
         assertThat(question.getExplanationRu()).isNull();
     }
+
+    // --- exercise types (ADR 0007) ---
+
+    @Test
+    void shouldTreatNullTypeOfAnOldRowAsChoiceAndHideTypeSpecificFields() {
+        Question question = questionWithRussian();
+        // Rows created before ADR 0007 have a null type column.
+        org.springframework.test.util.ReflectionTestUtils.setField(question, "type", null);
+
+        assertThat(question.getType()).isEqualTo(QuestionType.CHOICE);
+        assertThat(question.getDirection()).isNull();
+        assertThat(question.getAudioText()).isNull();
+        assertThat(question.getAcceptedAnswers()).isEmpty();
+    }
+
+    @Test
+    void shouldCreateTranslateQuestionWithoutOptionsAndWithAcceptedAnswers() {
+        Question question = Question.translate(topic(), "Я исправил баг.", null, TranslationDirection.RU_EN,
+                "Past simple.", "Прошедшее время.", List.of("I fixed a bug.", "I fixed the bug."));
+
+        assertThat(question.getType()).isEqualTo(QuestionType.TRANSLATE);
+        assertThat(question.getDirection()).isEqualTo(TranslationDirection.RU_EN);
+        assertThat(question.getAudioText()).isNull();
+        assertThat(question.getOptions()).isEmpty();
+        assertThat(question.getCorrectIndex()).isEqualTo(-1);
+        assertThat(question.getAcceptedAnswers()).containsExactly("I fixed a bug.", "I fixed the bug.");
+        // The source sentence has no Russian prompt and is shown as is in both languages.
+        assertThat(question.prompt(Lang.RU)).isEqualTo("Я исправил баг.");
+        assertThat(question.explanation(Lang.RU)).isEqualTo("Прошедшее время.");
+    }
+
+    @Test
+    void shouldRejectTranslateQuestionWithoutDirectionOrWithWrongNumberOfAnswers() {
+        assertThatThrownBy(() -> Question.translate(topic(), "x", null, null, "e", null, List.of("a")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Question.translate(topic(), "x", null, TranslationDirection.EN_RU, "e", null,
+                List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Question.translate(topic(), "x", null, TranslationDirection.EN_RU, "e", null,
+                List.of("a", "b", "c", "d", "e", "f"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Question.translate(topic(), "x", null, TranslationDirection.EN_RU, "e", null,
+                List.of(" "))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Question.translate(topic(), "x", null, TranslationDirection.EN_RU, "e", null,
+                List.of("a".repeat(Question.MAX_ANSWER_LENGTH + 1)))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void shouldCreateListenQuestionWithAudioTextAndOptions() {
+        Question question = Question.listen(topic(), "What is blocked?", "Что заблокировано?",
+                "Yesterday I fixed the build.", 0, "Because.", "Потому что.",
+                List.of(new QuestionOption("The build", "Сборка"), new QuestionOption("Nothing", "Ничего")));
+
+        assertThat(question.getType()).isEqualTo(QuestionType.LISTEN);
+        assertThat(question.getAudioText()).isEqualTo("Yesterday I fixed the build.");
+        assertThat(question.getDirection()).isNull();
+        assertThat(question.optionTexts(Lang.RU)).containsExactly("Сборка", "Ничего");
+        assertThat(question.getCorrectIndex()).isZero();
+    }
+
+    @Test
+    void shouldRejectListenQuestionWithoutAudioTextOrWithIndexOutsideOptions() {
+        List<QuestionOption> options = List.of(new QuestionOption("a", null), new QuestionOption("b", null));
+        assertThatThrownBy(() -> Question.listen(topic(), "q", null, " ", 0, "e", null, options))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Question.listen(topic(), "q", null, "text", 2, "e", null, options))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

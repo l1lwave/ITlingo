@@ -276,4 +276,91 @@ class ProgressControllerTest {
                 .andExpect(status().isForbidden());
         verify(progressService, never()).mistakes(anyString(), any(), any());
     }
+
+    // --- text answers (ADR 0007) ---
+
+    @Test
+    void shouldSubmitTextAnswerAndReturnScoreAndExpected() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.submitTextAnswer(USER, 5L, "I fixed a bug", Lang.RU))
+                .thenReturn(new ProgressService.AnswerResult(true, -1, "Прошедшее время.", 10, 10, 1, 100,
+                        "I fixed a bug."));
+
+        mockMvc.perform(authorized(post("/api/answers").param("lang", "ru").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"questionId\":5,\"text\":\"I fixed a bug\"}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correct").value(true))
+                .andExpect(jsonPath("$.correctIndex").value(-1))
+                .andExpect(jsonPath("$.score").value(100))
+                .andExpect(jsonPath("$.expected").value("I fixed a bug."));
+        verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void shouldReturnNullScoreAndExpectedForOptionAnswers() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.submitAnswer(USER, 1L, 2, Lang.EN))
+                .thenReturn(new ProgressService.AnswerResult(true, 2, "Because C.", 10, 10, 1));
+
+        mockMvc.perform(authorized(postAnswer(VALID_BODY)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.score").isEmpty())
+                .andExpect(jsonPath("$.expected").isEmpty());
+        verify(progressService, never()).submitTextAnswer(anyString(), anyLong(), anyString(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenBothSelectedIndexAndTextAreGiven() throws Exception {
+        givenValidTokenForUser();
+
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":5,\"selectedIndex\":0,\"text\":\"x\"}")))
+                .andExpect(status().isBadRequest());
+        verify(progressService, never()).submitAnswer(anyString(), anyLong(), anyInt(), any());
+        verify(progressService, never()).submitTextAnswer(anyString(), anyLong(), anyString(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenTextIsBlankOrEmpty() throws Exception {
+        givenValidTokenForUser();
+
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":5,\"text\":\"   \"}")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":5,\"text\":\"\"}")))
+                .andExpect(status().isBadRequest());
+        verify(progressService, never()).submitTextAnswer(anyString(), anyLong(), anyString(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenTextIsLongerThan500Characters() throws Exception {
+        givenValidTokenForUser();
+
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":5,\"text\":\"" + "a".repeat(501) + "\"}")))
+                .andExpect(status().isBadRequest());
+        verify(progressService, never()).submitTextAnswer(anyString(), anyLong(), anyString(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenTextIsSentToAChoiceQuestion() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.submitTextAnswer(USER, 1L, "final", Lang.EN))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "This question needs an option index"));
+
+        mockMvc.perform(authorized(postAnswer("{\"questionId\":1,\"text\":\"final\"}")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldReturnTypeFieldsInMistakes() throws Exception {
+        givenValidTokenForUser();
+        when(progressService.mistakes(USER, Lang.EN, null)).thenReturn(List.of(
+                new ContentService.TopicQuestionView(8L, "Я исправил баг.", List.of(), "english",
+                        com.itlingo.content.QuestionType.TRANSLATE,
+                        com.itlingo.content.TranslationDirection.RU_EN, null)));
+
+        mockMvc.perform(authorized(get("/api/me/mistakes")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].type").value("TRANSLATE"))
+                .andExpect(jsonPath("$[0].direction").value("RU_EN"))
+                .andExpect(jsonPath("$[0].options.length()").value(0));
+    }
 }

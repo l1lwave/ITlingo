@@ -197,7 +197,8 @@ class ContentServiceTest {
                 .map(RecordComponent::getName)
                 .toList();
 
-        assertThat(components).containsExactly("id", "prompt", "options");
+        // ADR 0007 adds type, direction and audioText; accepted answers and the correct index stay out.
+        assertThat(components).containsExactly("id", "prompt", "options", "type", "direction", "audioText");
     }
 
     @Test
@@ -405,7 +406,7 @@ class ContentServiceTest {
     @Test
     void shouldNotExposeCorrectIndexOrExplanationInTopicQuestionView() {
         assertThat(Arrays.stream(TopicQuestionView.class.getRecordComponents()).map(RecordComponent::getName))
-                .containsExactly("id", "prompt", "options", "topicSlug");
+                .containsExactly("id", "prompt", "options", "topicSlug", "type", "direction", "audioText");
     }
 
     // --- flashcards (ADR 0006) ---
@@ -456,5 +457,89 @@ class ContentServiceTest {
         assertThat(service.listFlashcards(Lang.EN, "cobol")).isEmpty();
         assertThat(service.listFlashcards(Lang.EN, "java")).contains(List.of());
         verify(flashcards, never()).findByCourseSlug("cobol");
+    }
+
+    // --- exercise types (ADR 0007) ---
+
+    private static Question translateQuestion(long id, Topic topic) {
+        Question question = Question.translate(topic, "Я исправил баг.", null, TranslationDirection.RU_EN,
+                "Past simple.", "Прошедшее время.", List.of("I fixed a bug.", "I fixed the bug."));
+        ReflectionTestUtils.setField(question, "id", id);
+        return question;
+    }
+
+    private static Question listenQuestion(long id, Topic topic) {
+        Question question = Question.listen(topic, "What is blocked?", "Что заблокировано?",
+                "The build is blocked.", 0, "Because.", "Потому что.",
+                List.of(new QuestionOption("The build", "Сборка"), new QuestionOption("Nothing", "Ничего")));
+        ReflectionTestUtils.setField(question, "id", id);
+        return question;
+    }
+
+    @Test
+    void shouldListQuestionsWithTypeDirectionAndAudioTextButNeverAcceptedAnswers() {
+        Topic topic = new Topic("english", "English", "Words");
+        when(topics.findBySlug("english")).thenReturn(Optional.of(topic));
+        when(questions.findByTopicSlugOrderByIdAsc("english"))
+                .thenReturn(List.of(question(7L, topic), translateQuestion(8L, topic), listenQuestion(9L, topic)));
+
+        List<QuestionView> result = service.listQuestions("english", Lang.RU).orElseThrow();
+
+        assertThat(result).containsExactly(
+                new QuestionView(7L, "Какое слово?", List.of("статический", "финальный", "abstract"),
+                        QuestionType.CHOICE, null, null),
+                new QuestionView(8L, "Я исправил баг.", List.of(), QuestionType.TRANSLATE,
+                        TranslationDirection.RU_EN, null),
+                new QuestionView(9L, "Что заблокировано?", List.of("Сборка", "Ничего"), QuestionType.LISTEN, null,
+                        "The build is blocked."));
+        assertThat(result.toString()).doesNotContain("I fixed");
+    }
+
+    @Test
+    void shouldIncludeTypeFieldsInMistakeViews() {
+        Topic topic = new Topic("english", "English", "Words");
+        when(questions.findWithTopicByIdIn(List.of(8L, 9L)))
+                .thenReturn(List.of(translateQuestion(8L, topic), listenQuestion(9L, topic)));
+
+        List<TopicQuestionView> result = service.listQuestionsWithTopic(List.of(8L, 9L), Lang.EN);
+
+        assertThat(result).containsExactly(
+                new TopicQuestionView(8L, "Я исправил баг.", List.of(), "english", QuestionType.TRANSLATE,
+                        TranslationDirection.RU_EN, null),
+                new TopicQuestionView(9L, "What is blocked?", List.of("The build", "Nothing"), "english",
+                        QuestionType.LISTEN, null, "The build is blocked."));
+    }
+
+    @Test
+    void shouldReturnTypeInAnswerKey() {
+        Topic topic = new Topic("english", "English", "Words");
+        when(questions.findById(8L)).thenReturn(Optional.of(translateQuestion(8L, topic)));
+        when(questions.findById(9L)).thenReturn(Optional.of(listenQuestion(9L, topic)));
+
+        assertThat(service.findAnswerKey(8L, Lang.RU))
+                .contains(new AnswerKey(-1, "Прошедшее время.", 0, QuestionType.TRANSLATE));
+        assertThat(service.findAnswerKey(9L, Lang.EN))
+                .contains(new AnswerKey(0, "Because.", 2, QuestionType.LISTEN));
+    }
+
+    @Test
+    void shouldGradeTextAgainstAcceptedAnswersOfATranslateQuestion() {
+        Topic topic = new Topic("english", "English", "Words");
+        when(questions.findById(8L)).thenReturn(Optional.of(translateQuestion(8L, topic)));
+
+        assertThat(service.gradeText(8L, "i fixed the bug"))
+                .contains(new ContentService.TextGrade(100, true, "I fixed the bug."));
+        assertThat(service.gradeText(8L, "bug"))
+                .contains(new ContentService.TextGrade(25, false, "I fixed a bug."));
+    }
+
+    @Test
+    void shouldNotGradeTextForUnknownOrNonTranslateQuestions() {
+        Topic topic = new Topic("english", "English", "Words");
+        when(questions.findById(7L)).thenReturn(Optional.of(question(7L, topic)));
+        when(questions.findById(99L)).thenReturn(Optional.empty());
+
+        assertThat(service.gradeText(7L, "final")).isEmpty();
+        assertThat(service.gradeText(99L, "final")).isEmpty();
     }
 }
