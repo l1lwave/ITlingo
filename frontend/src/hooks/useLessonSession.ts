@@ -4,7 +4,7 @@ import { api, type AnswerResult, type Question } from '../api';
 import type { LessonSummary } from '../components/lesson/LessonComplete';
 import { useStats } from '../components/nav';
 import { useI18n } from '../i18n';
-import { buildSummary, useTopicTitle } from './lessonHelpers';
+import { buildSummary, questionType, useTopicTitle } from './lessonHelpers';
 
 // Where the questions of a session come from (ADR 0006 point 3): one topic, or the user's
 // mistakes (in one course, or in all topics when course is not given).
@@ -16,6 +16,9 @@ export type LessonSession = {
   index: number;
   selected: number | null;
   setSelected: (index: number) => void;
+  text: string; // typed answer of a TRANSLATE question
+  setText: (text: string) => void;
+  canCheck: boolean; // an option is picked (CHOICE, LISTEN) or the text is not blank (TRANSLATE)
   result: AnswerResult | null;
   run: number; // correct answers in a row in this lesson (combo)
   submitting: boolean;
@@ -59,6 +62,7 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
   const [loaded, setLoaded] = useState<{ key: string; items: Question[] } | null>(null);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
+  const [text, setText] = useState('');
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [run, setRun] = useState(0);
@@ -87,6 +91,8 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
 
   const questions = loaded && loaded.key === key ? loaded.items : [];
   const current = questions[index];
+  const translate = current !== undefined && questionType(current) === 'TRANSLATE';
+  const canCheck = translate ? text.trim() !== '' : selected !== null;
 
   // False after unmount or after the source changed: late responses must not touch the screen.
   const isCurrent = (generation: number) => mountedRef.current && generation === lessonRef.current;
@@ -148,6 +154,7 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
         if (!samePosition) {
           setIndex(0);
           setSelected(null);
+          setText('');
           setDone(false);
         }
       })
@@ -191,6 +198,7 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
         setSubmitting(false);
         setIndex(0);
         setSelected(null);
+        setText('');
         setDone(false);
       })
       .catch((e: Error) => {
@@ -207,12 +215,15 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
   }, [result]);
 
   const check = async () => {
-    if (!current || selected === null || submittingRef.current) return;
+    if (!current || !canCheck || submittingRef.current) return;
     const generation = lessonRef.current;
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      const answer = await api.answer(token, current.id, selected, lang);
+      // canCheck guarantees a non-blank text (TRANSLATE) or a picked option (CHOICE, LISTEN).
+      const answer = translate || selected === null
+        ? await api.answerText(token, current.id, text.trim(), lang)
+        : await api.answer(token, current.id, selected, lang);
       if (!isCurrent(generation)) return;
       // Only the first check of a question counts for the combo and for accuracy; a re-check
       // after a language switch changes neither.
@@ -240,6 +251,7 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
   const next = () => {
     setResult(null);
     setSelected(null);
+    setText('');
     if (index + 1 < questions.length) {
       setIndex(index + 1);
       return;
@@ -267,7 +279,7 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
   const closeStreak = () => navigate(exitTo);
 
   return {
-    questions, current, index, selected, setSelected, result, run, submitting, error,
+    questions, current, index, selected, setSelected, text, setText, canCheck, result, run, submitting, error,
     loading: !questions.length,
     empty: kind === 'mistakes' && loaded !== null && loaded.key === key && loaded.items.length === 0,
     topicTitle, summary: done ? summary : null, streakShown,

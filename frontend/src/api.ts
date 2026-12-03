@@ -10,7 +10,20 @@ export type Session = {
 export type Topic = { slug: string; title: string; description: string };
 // PROGRAMMING courses are programming languages; LANGUAGE is English for IT (ADR 0005).
 export type Course = { slug: string; title: string; kind: 'PROGRAMMING' | 'LANGUAGE' };
-export type Question = { id: number; prompt: string; options: string[] };
+// Exercise types (ADR 0007). A missing or null type means CHOICE (older backends, older rows).
+export type QuestionType = 'CHOICE' | 'TRANSLATE' | 'LISTEN';
+// Direction of a TRANSLATE question: RU_EN = translate Russian into English.
+export type TranslationDirection = 'RU_EN' | 'EN_RU';
+// TRANSLATE has no options and the prompt is the source sentence; LISTEN carries the English passage
+// the client reads aloud. Never includes the correct answer or the accepted translations.
+export type Question = {
+  id: number;
+  prompt: string;
+  options: string[];
+  type?: QuestionType | null;
+  direction?: TranslationDirection | null;
+  audioText?: string | null;
+};
 // A question whose latest attempt by the user was wrong (ADR 0006); never includes the correct answer.
 export type MistakeQuestion = Question & { topicSlug: string };
 export type AnswerResult = {
@@ -20,7 +33,12 @@ export type AnswerResult = {
   xpGained: number;
   totalXp: number;
   streakDays: number;
+  // TRANSLATE only (correctIndex is then -1): match 0-100 and the closest accepted answer; null otherwise.
+  score?: number | null;
+  expected?: string | null;
 };
+// Longest text answer the backend accepts (Question.MAX_ANSWER_LENGTH).
+export const MAX_ANSWER_LENGTH = 500;
 export type Stats = { xp: number; streakDays: number };
 // Per-topic progress, in the order of GET /api/topics: correct = questions answered correctly at least once.
 export type TopicProgress = { slug: string; total: number; correct: number };
@@ -87,6 +105,13 @@ export const api = {
     request<AnswerResult>(
       `/api/answers?${langQuery(lang)}`,
       { method: 'POST', body: JSON.stringify({ questionId, selectedIndex }) },
+      token,
+    ),
+  // TRANSLATE answer: non-blank text, at most MAX_ANSWER_LENGTH characters (400 otherwise).
+  answerText: (token: string, questionId: number, text: string, lang: Lang = 'en') =>
+    request<AnswerResult>(
+      `/api/answers?${langQuery(lang)}`,
+      { method: 'POST', body: JSON.stringify({ questionId, text }) },
       token,
     ),
   // Oldest mistake first, at most 20. Without a course, mistakes from all topics.

@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
+import { questionType } from '../../hooks/lessonHelpers';
 import type { LessonSession } from '../../hooks/useLessonSession';
 import { useI18n } from '../../i18n';
+import ListenExercise from '../exercise/ListenExercise';
+import TranslateExercise from '../exercise/TranslateExercise';
 import { Byte, FlameIcon, XIcon } from '../mascot';
 import LessonComplete from './LessonComplete';
 import QuizOptions from './QuizOptions';
@@ -24,7 +27,7 @@ type Props = {
 export default function LessonView({ lesson, closeTo, plainText, completeTitle, completeSubtitle }: Props) {
   const { t } = useI18n();
   const {
-    questions, current, index, selected, setSelected, result, run, submitting, error,
+    questions, current, index, selected, setSelected, text, setText, canCheck, result, run, submitting, error,
     loading, topicTitle, summary, streakShown, panelButton, check, next, finish, closeStreak,
   } = lesson;
 
@@ -46,6 +49,7 @@ export default function LessonView({ lesson, closeTo, plainText, completeTitle, 
   }
 
   const mood = result === null ? 'happy' : result.correct ? 'joy' : 'oops';
+  const type = questionType(current);
 
   return (
     <section className="quiz-screen">
@@ -68,24 +72,53 @@ export default function LessonView({ lesson, closeTo, plainText, completeTitle, 
         )}
       </header>
 
-      <p className="quiz-label">{t('quiz.question')}</p>
-      <div className="quiz-prompt-row">
-        <Byte mood={mood} size={70} className="quiz-byte" />
-        <h1 className="quiz-prompt">{current.prompt}</h1>
-      </div>
+      {type === 'TRANSLATE' ? (
+        <TranslateExercise
+          key={current.id}
+          prompt={current.prompt}
+          direction={current.direction ?? 'RU_EN'}
+          text={text}
+          readOnly={result !== null || submitting}
+          mood={mood}
+          onChange={setText}
+          onSubmit={check}
+        />
+      ) : type === 'LISTEN' ? (
+        // Keyed by question: moving on unmounts the player, which stops the speech.
+        <ListenExercise
+          key={current.id}
+          prompt={current.prompt}
+          audioText={current.audioText ?? ''}
+          options={current.options}
+          selected={selected}
+          result={result}
+          plainText={plainText}
+          mood={mood}
+          onSelect={setSelected}
+        />
+      ) : (
+        <>
+          <p className="quiz-label">{t('quiz.question')}</p>
+          <div className="quiz-prompt-row">
+            <Byte mood={mood} size={70} className="quiz-byte" />
+            <h1 className="quiz-prompt">{current.prompt}</h1>
+          </div>
 
-      <QuizOptions
-        options={current.options}
-        selected={selected}
-        result={result}
-        plainText={plainText}
-        onSelect={setSelected}
-      />
+          <QuizOptions
+            options={current.options}
+            selected={selected}
+            result={result}
+            plainText={plainText}
+            onSelect={setSelected}
+          />
+        </>
+      )}
 
       <QuizResultPanel
         result={result}
-        correctText={result ? current.options[result.correctIndex] : ''}
-        canCheck={selected !== null}
+        correctText={result ? (current.options[result.correctIndex] ?? '') : ''}
+        answerText={text.trim()}
+        canCheck={canCheck}
         submitting={submitting}
         onCheck={check}
         onContinue={next}

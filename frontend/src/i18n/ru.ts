@@ -108,6 +108,17 @@ const ru: RussianMessages = {
   'cards.doneTitle': 'Все карточки изучены!',
   'cards.restart': 'Пройти заново',
   'cards.back': 'К практике',
+
+  'exercise.play': 'Прослушать',
+  'exercise.replay': 'Ещё раз',
+  'exercise.listenHint': 'Прослушайте запись и ответьте на вопрос',
+  'exercise.transcript': 'Текст записи',
+  'exercise.translateToEnglish': 'Переведите на английский',
+  'exercise.translateToRussian': 'Переведите на русский',
+  'exercise.yourAnswerPlaceholder': 'Введите перевод',
+  'exercise.yourAnswer': 'Ваш ответ',
+  'exercise.expected': 'Правильный ответ',
+  'exercise.score': 'Совпадение: {score}%',
 };
 
 export default ru;

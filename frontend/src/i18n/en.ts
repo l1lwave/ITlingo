@@ -110,6 +110,17 @@ const en = {
   'cards.doneTitle': 'All cards learned!',
   'cards.restart': 'Practise again',
   'cards.back': 'Back to practice',
+
+  'exercise.play': 'Play',
+  'exercise.replay': 'Replay',
+  'exercise.listenHint': 'Listen and answer the question',
+  'exercise.transcript': 'Transcript',
+  'exercise.translateToEnglish': 'Translate into English',
+  'exercise.translateToRussian': 'Translate into Russian',
+  'exercise.yourAnswerPlaceholder': 'Type your translation',
+  'exercise.yourAnswer': 'Your answer',
+  'exercise.expected': 'Correct answer',
+  'exercise.score': 'Match: {score}%',
 } as const satisfies Record<string, string | EnPlural>;
 
 export type MessageKey = keyof typeof en;
