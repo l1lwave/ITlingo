@@ -7,6 +7,9 @@ import LoginPage from './pages/LoginPage';
 import TopicsPage from './pages/TopicsPage';
 import QuizPage from './pages/QuizPage';
 import ProfilePage from './pages/ProfilePage';
+import PracticePage from './pages/PracticePage';
+import MistakesPage from './pages/MistakesPage';
+import FlashcardsPage from './pages/FlashcardsPage';
 import { AppLayout, StatsProvider } from './components/nav';
 import { CourseProvider } from './components/course';
 
@@ -43,6 +46,7 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route path="/" element={<TopicsPage session={session} />} />
             <Route path="/profile" element={<ProfilePage session={session} onLogout={logout} />} />
+            <Route path="/practice" element={<PracticePage session={session} />} />
           </Route>
           {/* The lesson is full screen: no stats row, no tab bar. */}
           <Route
@@ -50,6 +54,23 @@ export default function App() {
             element={
               <main>
                 <QuizPage session={session} />
+              </main>
+            }
+          />
+          {/* Practice screens are full screen too, like the lesson. */}
+          <Route
+            path="/practice/mistakes"
+            element={
+              <main>
+                <MistakesPage session={session} />
+              </main>
+            }
+          />
+          <Route
+            path="/practice/cards"
+            element={
+              <main>
+                <FlashcardsPage />
               </main>
             }
           />

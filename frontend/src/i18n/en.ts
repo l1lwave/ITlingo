@@ -62,6 +62,7 @@ const en = {
 
   'nav.label': 'Navigation',
   'nav.path': 'Path',
+  'nav.practice': 'Practice',
   'nav.profile': 'Profile',
 
   'mascot.label': 'Byte, the ITlingo mascot',
@@ -95,6 +96,20 @@ const en = {
   'mistakes.backToPractice': 'Back to practice',
   'mistakes.completeTitle': 'Mistakes reviewed!',
   'mistakes.completeSubtitle': 'Fixed: {fixed} of {total}',
+
+  'practice.title': 'Practice',
+  'practice.mistakesTitle': 'Review mistakes',
+  'practice.mistakesCount': { one: '{n} question', other: '{n} questions' },
+  'practice.cardsTitle': 'IT English cards',
+  'practice.cardsKnown': '{known} of {total} known',
+
+  'cards.close': 'Close',
+  'cards.flipHint': 'Tap to flip',
+  'cards.again': 'Again',
+  'cards.know': 'Know it',
+  'cards.doneTitle': 'All cards learned!',
+  'cards.restart': 'Practise again',
+  'cards.back': 'Back to practice',
 } as const satisfies Record<string, string | EnPlural>;
 
 export type MessageKey = keyof typeof en;

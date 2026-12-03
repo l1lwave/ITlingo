@@ -24,6 +24,8 @@ export type AnswerResult = {
 export type Stats = { xp: number; streakDays: number };
 // Per-topic progress, in the order of GET /api/topics: correct = questions answered correctly at least once.
 export type TopicProgress = { slug: string; total: number; correct: number };
+// IT English flashcard (ADR 0006 point 4); meaning follows the interface language, term and example stay English.
+export type Flashcard = { slug: string; term: string; meaning: string; example: string };
 
 const SESSION_KEY = 'itlingo.session';
 
@@ -96,4 +98,7 @@ export const api = {
     ),
   stats: (token: string) => request<Stats>('/api/me/stats', {}, token),
   progress: (token: string) => request<TopicProgress[]>('/api/me/progress', {}, token),
+  // Public. The course is required by the backend (400 without it); flashcards are in learning order.
+  flashcards: (lang: Lang = 'en', course: string) =>
+    request<Flashcard[]>(`/api/flashcards?${langQuery(lang)}&course=${encodeURIComponent(course)}`),
 };
