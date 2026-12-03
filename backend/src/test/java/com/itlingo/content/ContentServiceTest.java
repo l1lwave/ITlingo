@@ -528,9 +528,13 @@ class ContentServiceTest {
         when(questions.findById(8L)).thenReturn(Optional.of(translateQuestion(8L, topic)));
 
         assertThat(service.gradeText(8L, "i fixed the bug"))
-                .contains(new ContentService.TextGrade(100, true, "I fixed the bug."));
+                .contains(new ContentService.TextGrade(100, true, "I fixed the bug.", false));
+        // Missing "i" and "fixed" cost 1 each, the missing article 0.3: 1 - 2.3 / 4 = 42.5 -> 42.
         assertThat(service.gradeText(8L, "bug"))
-                .contains(new ContentService.TextGrade(25, false, "I fixed a bug."));
+                .contains(new ContentService.TextGrade(42, false, "I fixed a bug.", false));
+        // Only the article is missing: 1 - 0.3 / 4 = 92.5 -> 92, passes with the article hint.
+        assertThat(service.gradeText(8L, "I fixed bug"))
+                .contains(new ContentService.TextGrade(92, true, "I fixed a bug.", true));
     }
 
     @Test

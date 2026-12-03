@@ -65,7 +65,7 @@ public class ProgressService {
 
         boolean correct = selectedIndex == key.correctIndex();
         return record(userId, questionId, selectedIndex, correct, key.correctIndex(), key.explanation(),
-                null, null);
+                null, null, false);
     }
 
     /**
@@ -92,12 +92,13 @@ public class ProgressService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Question not found"));
 
         return record(userId, questionId, NO_OPTION, grade.passed(), NO_OPTION, key.explanation(),
-                grade.score(), grade.expected());
+                grade.score(), grade.expected(), grade.articleOnly());
     }
 
     /** Saves the attempt, applies the XP and streak rules (same for every question type) and builds the result. */
     private AnswerResult record(String userId, long questionId, int selectedIndex, boolean correct,
-                                int correctIndex, String explanation, Integer score, String expected) {
+                                int correctIndex, String explanation, Integer score, String expected,
+                                boolean articleOnly) {
         // XP is awarded only the first time a question is answered correctly.
         boolean firstCorrect = correct && !attempts.existsByUserIdAndQuestionIdAndCorrectTrue(userId, questionId);
 
@@ -112,7 +113,7 @@ public class ProgressService {
 
         return new AnswerResult(correct, correctIndex, explanation,
                 firstCorrect ? XP_PER_CORRECT_ANSWER : 0, userStats.getXp(), userStats.getStreakDays(),
-                score, expected);
+                score, expected, articleOnly);
     }
 
     @Transactional
@@ -172,15 +173,17 @@ public class ProgressService {
 
     /**
      * {@code correctIndex} is -1 for TRANSLATE. {@code score} (0..100) and {@code expected} (the closest
-     * accepted answer) are set only for TRANSLATE and are null otherwise.
+     * accepted answer) are set only for TRANSLATE and are null otherwise. {@code articleOnly} is true only
+     * for a TRANSLATE answer that differs from {@code expected} in nothing but articles (E4).
      */
     public record AnswerResult(boolean correct, int correctIndex, String explanation,
-                               int xpGained, int totalXp, int streakDays, Integer score, String expected) {
+                               int xpGained, int totalXp, int streakDays, Integer score, String expected,
+                               boolean articleOnly) {
 
         /** Result of a CHOICE or LISTEN answer. */
         public AnswerResult(boolean correct, int correctIndex, String explanation,
                             int xpGained, int totalXp, int streakDays) {
-            this(correct, correctIndex, explanation, xpGained, totalXp, streakDays, null, null);
+            this(correct, correctIndex, explanation, xpGained, totalXp, streakDays, null, null, false);
         }
     }
 

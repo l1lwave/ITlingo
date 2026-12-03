@@ -45,13 +45,14 @@ class AnswerGraderTest {
 
     @Test
     void shouldCountWordInsertionsDeletionsAndSubstitutions() {
-        List<String> abc = List.of("a", "b", "c");
+        // Placeholder words are not articles ("a" is one since E4).
+        List<String> abc = List.of("p", "b", "c");
         assertThat(AnswerGrader.wordDistance(abc, abc)).isZero();
-        assertThat(AnswerGrader.wordDistance(List.of("a", "c"), abc)).isEqualTo(1);
-        assertThat(AnswerGrader.wordDistance(List.of("a", "x", "b", "c"), abc)).isEqualTo(1);
-        assertThat(AnswerGrader.wordDistance(List.of("a", "x", "c"), abc)).isEqualTo(1);
+        assertThat(AnswerGrader.wordDistance(List.of("p", "c"), abc)).isEqualTo(1);
+        assertThat(AnswerGrader.wordDistance(List.of("p", "x", "b", "c"), abc)).isEqualTo(1);
+        assertThat(AnswerGrader.wordDistance(List.of("p", "x", "c"), abc)).isEqualTo(1);
         assertThat(AnswerGrader.wordDistance(List.of(), abc)).isEqualTo(3);
-        assertThat(AnswerGrader.wordDistance(List.of("c", "b", "a"), abc)).isEqualTo(2);
+        assertThat(AnswerGrader.wordDistance(List.of("c", "b", "p"), abc)).isEqualTo(2);
     }
 
     @Test
@@ -69,10 +70,10 @@ class AnswerGraderTest {
     @Test
     void shouldFloorTheScoreAndClampItAtZero() {
         // 1 - 1/6 = 83.33 -> 83
-        assertThat(AnswerGrader.score("a b c d e x", "a b c d e f")).isEqualTo(83);
+        assertThat(AnswerGrader.score("p b c d e x", "p b c d e f")).isEqualTo(83);
         // Far more words than the accepted answer: the distance exceeds its length, clamped to 0.
-        assertThat(AnswerGrader.score("x y z w v", "a b")).isZero();
-        assertThat(AnswerGrader.score("", "a b")).isZero();
+        assertThat(AnswerGrader.score("x y z w v", "p b")).isZero();
+        assertThat(AnswerGrader.score("", "p b")).isZero();
     }
 
     @Test
@@ -93,8 +94,9 @@ class AnswerGraderTest {
         AnswerGrader.Grade grade = AnswerGrader.grade("Ive fixed a bug in login form", accepted);
 
         assertThat(grade.expected()).isEqualTo("I've fixed a bug in the login form.");
-        // 8 words, 1 missing -> 87
-        assertThat(grade.score()).isEqualTo(87);
+        // 8 words, only the article "the" missing (cost 0.3): 1 - 0.3 / 8 = 96.25 -> 96
+        assertThat(grade.score()).isEqualTo(96);
+        assertThat(grade.articleOnly()).isTrue();
         assertThat(grade.passed()).isTrue();
     }
 
@@ -109,7 +111,90 @@ class AnswerGraderTest {
 
     @Test
     void shouldFailWithoutExpectedWhenThereAreNoAcceptedAnswers() {
-        assertThat(AnswerGrader.grade("anything", List.of())).isEqualTo(new AnswerGrader.Grade(0, false, null));
+        assertThat(AnswerGrader.grade("anything", List.of())).isEqualTo(new AnswerGrader.Grade(0, false, null, false));
+    }
+
+    // --- article weight (E4) ---
+
+    @Test
+    void shouldCostArticleEditsThreeTenthsOfAWord() {
+        List<String> accepted = List.of("the", "build", "is", "green");
+        assertThat(AnswerGrader.wordDistance(List.of("build", "is", "green"), accepted)).isEqualTo(0.3);
+        assertThat(AnswerGrader.wordDistance(List.of("a", "build", "is", "green"), accepted)).isEqualTo(0.3);
+        assertThat(AnswerGrader.wordDistance(List.of("the", "the", "build", "is", "green"), accepted))
+                .isEqualTo(0.3);
+        // An article replaced by a content word (or the reverse) is an ordinary substitution.
+        assertThat(AnswerGrader.wordDistance(List.of("our", "build", "is", "green"), accepted)).isEqualTo(1.0);
+    }
+
+    @Test
+    void shouldPassASingleMissingTheWithArticleOnly() {
+        AnswerGrader.Grade grade = AnswerGrader.grade("release is planned for friday",
+                List.of("The release is planned for Friday."));
+
+        // 6 words, 1 - 0.3 / 6 = 95
+        assertThat(grade).isEqualTo(new AnswerGrader.Grade(95, true, "The release is planned for Friday.", true));
+    }
+
+    @Test
+    void shouldPassTwoArticleErrors() {
+        AnswerGrader.Grade grade = AnswerGrader.grade("I fixed bug in a login form",
+                List.of("I fixed a bug in the login form."));
+
+        // 8 words, missing "a" + "a" instead of "the": 1 - 0.6 / 8 = 92.5 -> 92
+        assertThat(grade.score()).isEqualTo(92);
+        assertThat(grade.passed()).isTrue();
+        assertThat(grade.articleOnly()).isTrue();
+    }
+
+    @Test
+    void shouldFailAWrongContentWordWithOneArticleError() {
+        AnswerGrader.Grade grade = AnswerGrader.grade("can you check my request",
+                List.of("Can you review the request"));
+
+        // 5 words, "check" for "review" 1 + "my" for "the" 1 (content for article): 1 - 2 / 5 = 60
+        assertThat(grade.score()).isEqualTo(60);
+        assertThat(grade.passed()).isFalse();
+        assertThat(grade.articleOnly()).isFalse();
+
+        AnswerGrader.Grade missing = AnswerGrader.grade("can you check request",
+                List.of("Can you review the request"));
+        // 5 words, 1 + 0.3: 1 - 1.3 / 5 = 74
+        assertThat(missing.score()).isEqualTo(74);
+        assertThat(missing.passed()).isFalse();
+        assertThat(missing.articleOnly()).isFalse();
+    }
+
+    @Test
+    void shouldPassArticleSubstitutionWithArticleOnly() {
+        AnswerGrader.Grade a = AnswerGrader.grade("I fixed a bug", List.of("I fixed the bug."));
+        AnswerGrader.Grade an = AnswerGrader.grade("an release is ready", List.of("The release is ready"));
+
+        // 4 words, 1 - 0.3 / 4 = 92.5 -> 92
+        assertThat(a).isEqualTo(new AnswerGrader.Grade(92, true, "I fixed the bug.", true));
+        assertThat(an).isEqualTo(new AnswerGrader.Grade(92, true, "The release is ready", true));
+    }
+
+    @Test
+    void shouldNotSetArticleOnlyForAnExactMatchOrOtherErrors() {
+        assertThat(AnswerGrader.grade("The release is ready!", List.of("the release is ready")))
+                .isEqualTo(new AnswerGrader.Grade(100, true, "the release is ready", false));
+        assertThat(AnswerGrader.grade("the release is done", List.of("The release is ready")).articleOnly())
+                .isFalse();
+        // Swapped content words are ordinary edits, so this is not an article-only difference.
+        assertThat(AnswerGrader.grade("the is release ready", List.of("The release is ready")).articleOnly())
+                .isFalse();
+        // A misplaced article is: deleting and re-inserting it costs 0.3 + 0.3, 1 - 0.6 / 4 = 85.
+        assertThat(AnswerGrader.grade("release the is ready", List.of("The release is ready")))
+                .isEqualTo(new AnswerGrader.Grade(85, true, "The release is ready", true));
+    }
+
+    @Test
+    void shouldPreferTheExactAcceptedAnswerOverAnArticleVariant() {
+        AnswerGrader.Grade grade = AnswerGrader.grade("I fixed the bug",
+                List.of("I fixed a bug.", "I fixed the bug."));
+
+        assertThat(grade).isEqualTo(new AnswerGrader.Grade(100, true, "I fixed the bug.", false));
     }
 
     @Test

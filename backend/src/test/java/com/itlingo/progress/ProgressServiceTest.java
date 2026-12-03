@@ -339,7 +339,7 @@ class ProgressServiceTest {
     void shouldAwardXpAndReturnScoreAndExpectedWhenTranslationPasses() {
         when(content.findAnswerKey(5L, Lang.EN)).thenReturn(Optional.of(TRANSLATE_KEY));
         when(content.gradeText(5L, "I fixed a bug"))
-                .thenReturn(Optional.of(new ContentService.TextGrade(100, true, "I fixed a bug.")));
+                .thenReturn(Optional.of(new ContentService.TextGrade(100, true, "I fixed a bug.", false)));
         when(attempts.existsByUserIdAndQuestionIdAndCorrectTrue(USER, 5L)).thenReturn(false);
         givenStatsAreSaved();
 
@@ -347,7 +347,7 @@ class ProgressServiceTest {
 
         assertThat(result).isEqualTo(new ProgressService.AnswerResult(true, -1, "Past simple.",
                 ProgressService.XP_PER_CORRECT_ANSWER, ProgressService.XP_PER_CORRECT_ANSWER, 1,
-                100, "I fixed a bug."));
+                100, "I fixed a bug.", false));
         org.mockito.ArgumentCaptor<Attempt> attempt = org.mockito.ArgumentCaptor.forClass(Attempt.class);
         verify(attempts).save(attempt.capture());
         assertThat(org.springframework.test.util.ReflectionTestUtils.getField(attempt.getValue(), "selectedIndex"))
@@ -357,10 +357,25 @@ class ProgressServiceTest {
     }
 
     @Test
+    void shouldPassArticleOnlyFlagFromTheGradeToTheResult() {
+        when(content.findAnswerKey(5L, Lang.EN)).thenReturn(Optional.of(TRANSLATE_KEY));
+        when(content.gradeText(5L, "I fixed bug"))
+                .thenReturn(Optional.of(new ContentService.TextGrade(92, true, "I fixed a bug.", true)));
+        when(attempts.existsByUserIdAndQuestionIdAndCorrectTrue(USER, 5L)).thenReturn(false);
+        givenStatsAreSaved();
+
+        ProgressService.AnswerResult result = service.submitTextAnswer(USER, 5L, "I fixed bug", Lang.EN);
+
+        assertThat(result).isEqualTo(new ProgressService.AnswerResult(true, -1, "Past simple.",
+                ProgressService.XP_PER_CORRECT_ANSWER, ProgressService.XP_PER_CORRECT_ANSWER, 1,
+                92, "I fixed a bug.", true));
+    }
+
+    @Test
     void shouldRecordWrongAttemptAndKeepStreakWhenTranslationFails() {
         when(content.findAnswerKey(5L, Lang.RU)).thenReturn(Optional.of(TRANSLATE_KEY));
         when(content.gradeText(5L, "bug"))
-                .thenReturn(Optional.of(new ContentService.TextGrade(25, false, "I fixed a bug.")));
+                .thenReturn(Optional.of(new ContentService.TextGrade(25, false, "I fixed a bug.", false)));
         givenStatsAreSaved();
 
         ProgressService.AnswerResult result = service.submitTextAnswer(USER, 5L, "bug", Lang.RU);
@@ -395,7 +410,7 @@ class ProgressServiceTest {
         String text = "a".repeat(500);
         when(content.findAnswerKey(5L, Lang.EN)).thenReturn(Optional.of(TRANSLATE_KEY));
         when(content.gradeText(5L, text))
-                .thenReturn(Optional.of(new ContentService.TextGrade(0, false, "I fixed a bug.")));
+                .thenReturn(Optional.of(new ContentService.TextGrade(0, false, "I fixed a bug.", false)));
         givenStatsAreSaved();
 
         assertThat(service.submitTextAnswer(USER, 5L, text, Lang.EN).correct()).isFalse();
@@ -444,6 +459,7 @@ class ProgressServiceTest {
         assertThat(result.correctIndex()).isEqualTo(1);
         assertThat(result.score()).isNull();
         assertThat(result.expected()).isNull();
+        assertThat(result.articleOnly()).isFalse();
         verify(content, never()).gradeText(anyLong(), anyString());
     }
 }
