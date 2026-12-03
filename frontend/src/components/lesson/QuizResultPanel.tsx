@@ -35,6 +35,8 @@ export default function QuizResultPanel({
   const graded = result !== null && result.score != null;
   const expected = result?.expected ?? '';
   // A passing answer that is not an exact match still shows the reference translation.
+  // Article-only slip (E4): shown for passed TRANSLATE answers only.
+  const showArticleHint = graded && result.correct && result.articleOnly;
   const showExpected = graded && expected !== '' && (!result.correct || (result.score ?? 0) < 100);
 
   return (
@@ -55,6 +57,7 @@ export default function QuizResultPanel({
             {graded ? (
               <>
                 <p className="exercise-score">{t('exercise.score', { score: result.score ?? 0 })}</p>
+                {showArticleHint && <p className="exercise-article-hint">{t('exercise.articleHint')}</p>}
                 <dl className="exercise-answers">
                   {!result.correct && (
                     <>

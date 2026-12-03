@@ -119,6 +119,7 @@ const ru: RussianMessages = {
   'exercise.yourAnswer': 'Ваш ответ',
   'exercise.expected': 'Правильный ответ',
   'exercise.score': 'Совпадение: {score}%',
+  'exercise.articleHint': 'Проверьте артикли: a / an / the',
 };
 
 export default ru;

@@ -231,6 +231,7 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
         firstCheck.current.set(current.id, answer.correct);
         setRun((r) => (answer.correct ? r + 1 : 0));
       }
+      // The result keeps articleOnly (normalized to a boolean by the API layer) for the result panel.
       setResult(answer);
       xpTotal.current += answer.xpGained;
       lastAnsweredAt.current = Date.now();
