@@ -31,6 +31,10 @@ API (port 8081; the Vite dev server proxies `/api` to it):
 | POST | `/api/answers` | JWT |
 | GET | `/api/me/stats` | JWT |
 | GET | `/api/me/progress` | JWT (per-topic `{slug,total,correct}`) |
+| GET | `/api/courses?lang=` | public (`[{slug,title,kind}]`, ADR 0005) |
+| GET | `/api/topics?lang=&course=` | public (course's topics + shared for programming; unknown course → 404) |
+| GET | `/api/me/mistakes?lang=&course=` | JWT (questions whose latest answer is wrong, max 20, ADR 0006) |
+| GET | `/api/flashcards?lang=&course=` | public (`[{slug,term,meaning,example}]`, course required, ADR 0006) |
 
 ## Commands
 
