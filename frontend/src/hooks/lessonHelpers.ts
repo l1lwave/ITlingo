@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
-import { api, type Question, type Topic } from '../api';
+import { api, type Question, type QuestionType, type Topic } from '../api';
 import type { LessonSummary } from '../components/lesson/LessonComplete';
 import { useI18n, type Lang } from '../i18n';
+
+// Exercise type of a question; null or missing means CHOICE (ADR 0007).
+export function questionType(question: Question): QuestionType {
+  return question.type ?? 'CHOICE';
+}
 
 // Lesson summary (ADR 0004): XP sum, share of questions right on the first check, and the time
 // from the first question shown to the last answer.

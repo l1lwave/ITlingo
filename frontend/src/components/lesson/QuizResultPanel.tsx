@@ -7,6 +7,8 @@ type Props = {
   result: AnswerResult | null;
   // Text of the correct option, shown in the wrong-answer panel.
   correctText: string;
+  // The typed answer of a TRANSLATE question (its result has a score); ignored otherwise.
+  answerText?: string;
   canCheck: boolean;
   // True while the answer request is in flight: the check button is locked.
   submitting: boolean;
@@ -21,6 +23,7 @@ type Props = {
 export default function QuizResultPanel({
   result,
   correctText,
+  answerText = '',
   canCheck,
   submitting,
   onCheck,
@@ -28,6 +31,11 @@ export default function QuizResultPanel({
   buttonRef,
 }: Props) {
   const { t } = useI18n();
+  // TRANSLATE results carry a score (ADR 0007); CHOICE and LISTEN results do not.
+  const graded = result !== null && result.score != null;
+  const expected = result?.expected ?? '';
+  // A passing answer that is not an exact match still shows the reference translation.
+  const showExpected = graded && expected !== '' && (!result.correct || (result.score ?? 0) < 100);
 
   return (
     <footer className="quiz-footer">
@@ -44,7 +52,27 @@ export default function QuizResultPanel({
                 <span className="quiz-xp">{t('quiz.xpGained', { xp: result.xpGained })}</span>
               )}
             </p>
-            {!result.correct && <p className="quiz-correct-answer">{t('quiz.correctAnswer', { answer: correctText })}</p>}
+            {graded ? (
+              <>
+                <p className="exercise-score">{t('exercise.score', { score: result.score ?? 0 })}</p>
+                <dl className="exercise-answers">
+                  {!result.correct && (
+                    <>
+                      <dt>{t('exercise.yourAnswer')}</dt>
+                      <dd>{answerText}</dd>
+                    </>
+                  )}
+                  {showExpected && (
+                    <>
+                      <dt>{t('exercise.expected')}</dt>
+                      <dd>{expected}</dd>
+                    </>
+                  )}
+                </dl>
+              </>
+            ) : (
+              !result.correct && <p className="quiz-correct-answer">{t('quiz.correctAnswer', { answer: correctText })}</p>
+            )}
             {result.explanation && <p className="quiz-explanation">{result.explanation}</p>}
             <button
               ref={buttonRef}

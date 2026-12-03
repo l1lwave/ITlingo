@@ -1,0 +1,182 @@
+/* Exercise types of the lesson (ADR 0007): LISTEN player and TRANSLATE answer field.
+   Lives inside .quiz-screen (pages/quiz.css) and follows its dark 3D style.
+   Transforms only for press feedback, never for layout (reduced motion removes all transforms). */
+
+/* LISTEN: play card */
+
+.exercise-listen {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.quiz-screen .exercise-play {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #04263b;
+  box-shadow: 0 5px 0 var(--blue-dark);
+  cursor: pointer;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.quiz-screen .exercise-play:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--blue-dark);
+}
+
+.exercise-listen.is-speaking .exercise-play {
+  box-shadow: 0 5px 0 var(--blue-dark), 0 0 0 6px rgba(47, 179, 255, 0.25);
+}
+
+.exercise-listen-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.exercise-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.quiz-screen .exercise-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--blue);
+  box-shadow: inset 0 0 0 2px var(--line);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* Fallback without speechSynthesis, and the transcript after checking */
+
+.exercise-passage {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line);
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.exercise-transcript {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.exercise-transcript summary {
+  min-height: 32px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.exercise-transcript p {
+  margin: 6px 0 0;
+  color: var(--text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* TRANSLATE: answer field. Three rows keep the check button visible above a mobile keyboard;
+   16 px+ text stops iOS from zooming in on focus. */
+
+.quiz-screen .exercise-answer {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  max-height: 40dvh;
+  margin: 22px 0 0;
+  padding: 14px 16px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--line);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  resize: none;
+}
+
+.quiz-screen .exercise-answer::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.quiz-screen .exercise-answer:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+
+.quiz-screen .exercise-answer:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.quiz-screen .exercise-answer[readonly] {
+  color: var(--muted);
+}
+
+/* TRANSLATE result inside the quiz panel */
+
+.exercise-score {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.exercise-answers {
+  margin: 8px 0 0;
+}
+
+.exercise-answers dt {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.exercise-answers dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
