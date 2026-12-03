@@ -81,6 +81,12 @@ final class StarterContent {
             new StarterCourse("javascript", "JavaScript", "JavaScript", CourseKind.PROGRAMMING),
             new StarterCourse("english-it", "English for IT", "Английский для IT", CourseKind.LANGUAGE));
 
+    /** The English stand-up update shared by the three LISTEN questions of translate-and-listen. */
+    private static final String TRANSLATE_AND_LISTEN_PASSAGE = "Yesterday I finished the search page and fixed "
+            + "two small bugs in the filters. Today I am going to write tests for the payment service. "
+            + "I am blocked because I still do not have access to the staging server, so I need help from "
+            + "the DevOps team.";
+
     static final List<StarterTopic> TOPICS = List.of(
             new StarterTopic("java", "java",
                     "Java Basics", "Основы Java",
@@ -526,7 +532,84 @@ final class StarterContent {
                                     "“Could you repeat the question, please?” is polite and clear, while short commands such as “Repeat it.” sound abrupt.",
                                     "«Could you repeat the question, please?» звучит вежливо и понятно, а короткие команды вроде «Repeat it.» в разговоре с интервьюером звучат резко.",
                                     same("Repeat it.", "Repeat the question, I did not catch it.",
-                                            "Could you repeat the question, please?", "What? Say it again.")))));
+                                            "Could you repeat the question, please?", "What? Say it again.")))),
+            new StarterTopic("english-it", "translate-and-listen",
+                    "Translate and Listen", "Перевод и аудирование",
+                    "Translate short IT sentences and listen to a short stand-up update.",
+                    "Переведите короткие IT-фразы и послушайте короткий отчёт о работе.",
+                    List.of(
+                            StarterQuestion.translate(TranslationDirection.RU_EN,
+                                    "Я исправил баг в форме входа.",
+                                    "“Fix a bug” is the natural collocation, and “login form” is the standard term. “I fixed” and “I've fixed” are both correct for a finished action.",
+                                    "«Fix a bug» — естественное сочетание («исправить баг»), «login form» — стандартный термин. «I fixed» и «I've fixed» оба подходят для законченного действия.",
+                                    "I fixed a bug in the login form.", "I fixed the bug in the login form.",
+                                    "I've fixed a bug in the login form.", "I've fixed the bug in the login form."),
+                            StarterQuestion.translate(TranslationDirection.EN_RU,
+                                    "The release is planned for Friday.",
+                                    "“Be planned for” is the natural way to say that a date is set. “Release” is the usual IT term; “planned” can also be rendered as «назначен».",
+                                    "«Be planned for» — «запланирован на»; «релиз» — обычный IT-термин. «Назначен» и «планируется» тоже подходят по смыслу.",
+                                    "Релиз запланирован на пятницу.", "Релиз назначен на пятницу.",
+                                    "Выпуск запланирован на пятницу.", "Релиз планируется на пятницу."),
+                            StarterQuestion.translate(TranslationDirection.RU_EN,
+                                    "Можешь посмотреть мой пул-реквест?",
+                                    "“Review a pull request” means to check someone's changes before they are merged. “Could you…?” is more polite than “Can you…?”; “look at” and “check” work for a quick look.",
+                                    "«Review a pull request» — проверить чужие изменения перед слиянием. «Could you» звучит вежливее «Can you»; «look at» и «check» подходят для быстрого просмотра.",
+                                    "Can you review my pull request?", "Could you review my pull request?",
+                                    "Can you take a look at my pull request?",
+                                    "Could you take a look at my pull request?",
+                                    "Can you look at my pull request?"),
+                            StarterQuestion.translate(TranslationDirection.EN_RU,
+                                    "The tests failed after the merge.",
+                                    "“Tests failed” corresponds to «тесты упали». «Не прошли» is a good alternative; “merge” is «слияние», and «мерж» is common in team speech.",
+                                    "\"Tests failed\" — «тесты упали» в прошедшем времени. «Не прошли» — хороший вариант; «merge» — «слияние», а «мерж» часто звучит в речи команды.",
+                                    "Тесты упали после слияния.", "Тесты упали после мержа.",
+                                    "После слияния тесты упали.", "Тесты не прошли после слияния.",
+                                    "Тесты упали после мерджа."),
+                            StarterQuestion.listen(TRANSLATE_AND_LISTEN_PASSAGE,
+                                    "What did the developer do yesterday?",
+                                    "Что сделал разработчик вчера?",
+                                    2,
+                                    "The passage says: “Yesterday I finished the search page and fixed two small bugs in the filters.” The payment tests are planned for today, not done yesterday.",
+                                    "В тексте сказано: «Yesterday I finished the search page and fixed two small bugs in the filters». Тесты для сервиса платежей запланированы на сегодня, а не сделаны вчера.",
+                                    List.of(
+                                            new StarterOption("wrote tests for the payment service",
+                                                    "написал тесты для сервиса платежей"),
+                                            new StarterOption("set up the staging server",
+                                                    "настроил staging-сервер"),
+                                            new StarterOption("finished the search page and fixed two bugs",
+                                                    "закончил страницу поиска и исправил два бага"),
+                                            new StarterOption("reviewed a pull request",
+                                                    "проверил pull request"))),
+                            StarterQuestion.listen(TRANSLATE_AND_LISTEN_PASSAGE,
+                                    "What is the developer planning today?",
+                                    "Что разработчик планирует сегодня?",
+                                    0,
+                                    "The passage says: “Today I am going to write tests for the payment service.”",
+                                    "В тексте сказано: «Today I am going to write tests for the payment service».",
+                                    List.of(
+                                            new StarterOption("write tests for the payment service",
+                                                    "написать тесты для сервиса платежей"),
+                                            new StarterOption("finish the search page",
+                                                    "закончить страницу поиска"),
+                                            new StarterOption("fix bugs in the filters",
+                                                    "исправить баги в фильтрах"),
+                                            new StarterOption("deploy the release",
+                                                    "выкатить релиз"))),
+                            StarterQuestion.listen(TRANSLATE_AND_LISTEN_PASSAGE,
+                                    "What is blocking the work?",
+                                    "Что мешает работе?",
+                                    3,
+                                    "The passage says: “I am blocked because I still do not have access to the staging server.” The DevOps team can help with that.",
+                                    "В тексте сказано: «I am blocked because I still do not have access to the staging server». С этим может помочь команда DevOps.",
+                                    List.of(
+                                            new StarterOption("failing tests",
+                                                    "упавшие тесты"),
+                                            new StarterOption("a bug in the filters",
+                                                    "баг в фильтрах"),
+                                            new StarterOption("a missing design",
+                                                    "отсутствующий дизайн"),
+                                            new StarterOption("no access to the staging server",
+                                                    "нет доступа к staging-серверу"))))));
 
     /** Options that read the same in both languages; Russian is left null and falls back to English. */
     private static List<StarterOption> same(String... texts) {
