@@ -555,15 +555,16 @@ final class StarterContent {
                                     "“Review a pull request” means to check someone's changes before they are merged. “Could you…?” is more polite than “Can you…?”; “look at” and “check” work for a quick look.",
                                     "«Review a pull request» — проверить чужие изменения перед слиянием. «Could you» звучит вежливее «Can you»; «look at» и «check» подходят для быстрого просмотра.",
                                     "Can you review my pull request?", "Could you review my pull request?",
-                                    "Can you look at my pull request?", "Could you look at my pull request?",
-                                    "Can you check my pull request?"),
+                                    "Can you take a look at my pull request?",
+                                    "Could you take a look at my pull request?",
+                                    "Can you look at my pull request?"),
                             StarterQuestion.translate(TranslationDirection.EN_RU,
                                     "The tests failed after the merge.",
-                                    "“Tests failed” is the past tense of «тесты упали». «Не прошли» is a good alternative; “merge” is «слияние», and «мерж» is common in team speech.",
-                                    "«Tests failed» — прошедшее время от «тесты упали». «Не прошли» — хороший вариант; «merge» — «слияние», а «мерж» часто звучит в речи команды.",
+                                    "“Tests failed” corresponds to «тесты упали». «Не прошли» is a good alternative; “merge” is «слияние», and «мерж» is common in team speech.",
+                                    "\"Tests failed\" — «тесты упали» в прошедшем времени. «Не прошли» — хороший вариант; «merge» — «слияние», а «мерж» часто звучит в речи команды.",
                                     "Тесты упали после слияния.", "Тесты упали после мержа.",
                                     "После слияния тесты упали.", "Тесты не прошли после слияния.",
-                                    "Тесты не прошли после мержа."),
+                                    "Тесты упали после мерджа."),
                             StarterQuestion.listen(TRANSLATE_AND_LISTEN_PASSAGE,
                                     "What did the developer do yesterday?",
                                     "Что сделал разработчик вчера?",
@@ -608,7 +609,7 @@ final class StarterContent {
                                             new StarterOption("a missing design",
                                                     "отсутствующий дизайн"),
                                             new StarterOption("no access to the staging server",
-                                                    "нет доступа к тестовому серверу"))))));
+                                                    "нет доступа к staging-серверу"))))));
 
     /** Options that read the same in both languages; Russian is left null and falls back to English. */
     private static List<StarterOption> same(String... texts) {
