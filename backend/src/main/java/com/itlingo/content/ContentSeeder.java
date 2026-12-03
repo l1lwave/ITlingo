@@ -19,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
  * It is an idempotent upsert:
  * <ul>
  *   <li>missing courses (by slug), topics (by slug) and questions (by topic slug + exact English prompt)
- *       are inserted, topics with their course;</li>
+ *       are inserted, topics with their course, questions with their exercise type and its fields
+ *       (ADR 0007), which are never changed afterwards;</li>
  *   <li>existing starter topics without a course are linked to their starter course (an existing link
  *       is never changed);</li>
  *   <li>Russian fields that are still null on starter rows are filled;</li>
@@ -193,12 +194,22 @@ public class ContentSeeder implements CommandLineRunner {
                 positionsSet, flashcardsInserted, flashcardPositionsSet);
     }
 
-    private static Question newQuestion(Topic topic, StarterQuestion sq) {
+    /**
+     * The type and its fields (direction, audio text, accepted answers; ADR 0007) are set only here, on
+     * insert: existing questions are never rewritten.
+     */
+    static Question newQuestion(Topic topic, StarterQuestion sq) {
         List<QuestionOption> options = sq.options().stream()
                 .map(o -> new QuestionOption(o.text(), o.textRu()))
                 .toList();
-        return new Question(topic, sq.prompt(), sq.promptRu(), sq.correctIndex(),
-                sq.explanation(), sq.explanationRu(), options);
+        return switch (sq.type()) {
+            case CHOICE -> new Question(topic, sq.prompt(), sq.promptRu(), sq.correctIndex(),
+                    sq.explanation(), sq.explanationRu(), options);
+            case LISTEN -> Question.listen(topic, sq.prompt(), sq.promptRu(), sq.audioText(), sq.correctIndex(),
+                    sq.explanation(), sq.explanationRu(), options);
+            case TRANSLATE -> Question.translate(topic, sq.prompt(), sq.promptRu(), sq.direction(),
+                    sq.explanation(), sq.explanationRu(), sq.acceptedAnswers());
+        };
     }
 
     /** @return the number of Russian fields filled on an existing starter question */

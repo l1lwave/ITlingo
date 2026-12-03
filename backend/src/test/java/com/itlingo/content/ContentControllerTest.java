@@ -271,4 +271,27 @@ class ContentControllerTest {
                         .param("course", "english-it"))
                 .andExpect(status().isForbidden());
     }
+
+    // --- exercise types (ADR 0007) ---
+
+    @Test
+    void shouldReturnTypeDirectionAndAudioTextButNoAcceptedAnswers() throws Exception {
+        when(contentService.listQuestions("english", Lang.EN)).thenReturn(Optional.of(List.of(
+                new QuestionView(7L, "Which keyword?", List.of("static", "final")),
+                new QuestionView(8L, "Я исправил баг.", List.of(), QuestionType.TRANSLATE,
+                        TranslationDirection.RU_EN, null),
+                new QuestionView(9L, "What is blocked?", List.of("Build", "Nothing"), QuestionType.LISTEN, null,
+                        "The build is blocked."))));
+
+        String body = mockMvc.perform(get("/api/topics/english/questions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].type").value("CHOICE"))
+                .andExpect(jsonPath("$[1].type").value("TRANSLATE"))
+                .andExpect(jsonPath("$[1].direction").value("RU_EN"))
+                .andExpect(jsonPath("$[1].options.length()").value(0))
+                .andExpect(jsonPath("$[2].type").value("LISTEN"))
+                .andExpect(jsonPath("$[2].audioText").value("The build is blocked."))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(body).doesNotContain("acceptedAnswers").doesNotContain("correctIndex");
+    }
 }

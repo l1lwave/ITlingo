@@ -324,4 +324,126 @@ class ProgressServiceTest {
                 .isEqualTo(HttpStatus.NOT_FOUND);
         verify(attempts, never()).findOutcomesByUserId(anyString());
     }
+
+    // --- exercise types (ADR 0007) ---
+
+    private static final AnswerKey TRANSLATE_KEY =
+            new AnswerKey(-1, "Past simple.", 0, com.itlingo.content.QuestionType.TRANSLATE);
+
+    private void givenStatsAreSaved() {
+        when(stats.findById(USER)).thenReturn(Optional.empty());
+        when(stats.save(any(UserStats.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void shouldAwardXpAndReturnScoreAndExpectedWhenTranslationPasses() {
+        when(content.findAnswerKey(5L, Lang.EN)).thenReturn(Optional.of(TRANSLATE_KEY));
+        when(content.gradeText(5L, "I fixed a bug"))
+                .thenReturn(Optional.of(new ContentService.TextGrade(100, true, "I fixed a bug.")));
+        when(attempts.existsByUserIdAndQuestionIdAndCorrectTrue(USER, 5L)).thenReturn(false);
+        givenStatsAreSaved();
+
+        ProgressService.AnswerResult result = service.submitTextAnswer(USER, 5L, "I fixed a bug", Lang.EN);
+
+        assertThat(result).isEqualTo(new ProgressService.AnswerResult(true, -1, "Past simple.",
+                ProgressService.XP_PER_CORRECT_ANSWER, ProgressService.XP_PER_CORRECT_ANSWER, 1,
+                100, "I fixed a bug."));
+        org.mockito.ArgumentCaptor<Attempt> attempt = org.mockito.ArgumentCaptor.forClass(Attempt.class);
+        verify(attempts).save(attempt.capture());
+        assertThat(org.springframework.test.util.ReflectionTestUtils.getField(attempt.getValue(), "selectedIndex"))
+                .isEqualTo(-1);
+        assertThat(org.springframework.test.util.ReflectionTestUtils.getField(attempt.getValue(), "correct"))
+                .isEqualTo(true);
+    }
+
+    @Test
+    void shouldRecordWrongAttemptAndKeepStreakWhenTranslationFails() {
+        when(content.findAnswerKey(5L, Lang.RU)).thenReturn(Optional.of(TRANSLATE_KEY));
+        when(content.gradeText(5L, "bug"))
+                .thenReturn(Optional.of(new ContentService.TextGrade(25, false, "I fixed a bug.")));
+        givenStatsAreSaved();
+
+        ProgressService.AnswerResult result = service.submitTextAnswer(USER, 5L, "bug", Lang.RU);
+
+        assertThat(result.correct()).isFalse();
+        assertThat(result.correctIndex()).isEqualTo(-1);
+        assertThat(result.score()).isEqualTo(25);
+        assertThat(result.expected()).isEqualTo("I fixed a bug.");
+        assertThat(result.xpGained()).isZero();
+        // Activity counts for the streak whether or not the answer is right, as for choice questions.
+        assertThat(result.streakDays()).isEqualTo(1);
+        org.mockito.ArgumentCaptor<Attempt> attempt = org.mockito.ArgumentCaptor.forClass(Attempt.class);
+        verify(attempts).save(attempt.capture());
+        assertThat(org.springframework.test.util.ReflectionTestUtils.getField(attempt.getValue(), "correct"))
+                .isEqualTo(false);
+        verify(attempts, never()).existsByUserIdAndQuestionIdAndCorrectTrue(anyString(), anyLong());
+    }
+
+    @Test
+    void shouldRejectBlankOrTooLongTextWithBadRequestAndTouchNothing() {
+        for (String text : new String[] {null, "", "   ", "a".repeat(501)}) {
+            assertThatThrownBy(() -> service.submitTextAnswer(USER, 5L, text, Lang.EN))
+                    .isInstanceOfSatisfying(ResponseStatusException.class,
+                            ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+        verify(content, never()).findAnswerKey(anyLong(), any());
+        verify(attempts, never()).save(any(Attempt.class));
+    }
+
+    @Test
+    void shouldAcceptTextOfExactly500Characters() {
+        String text = "a".repeat(500);
+        when(content.findAnswerKey(5L, Lang.EN)).thenReturn(Optional.of(TRANSLATE_KEY));
+        when(content.gradeText(5L, text))
+                .thenReturn(Optional.of(new ContentService.TextGrade(0, false, "I fixed a bug.")));
+        givenStatsAreSaved();
+
+        assertThat(service.submitTextAnswer(USER, 5L, text, Lang.EN).correct()).isFalse();
+    }
+
+    @Test
+    void shouldRejectTextAnswerToAChoiceQuestionWithBadRequest() {
+        when(content.findAnswerKey(1L, Lang.EN)).thenReturn(Optional.of(new AnswerKey(2, "Because C.", 4)));
+
+        assertThatThrownBy(() -> service.submitTextAnswer(USER, 1L, "final", Lang.EN))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verify(content, never()).gradeText(anyLong(), anyString());
+        verify(attempts, never()).save(any(Attempt.class));
+    }
+
+    @Test
+    void shouldRejectOptionAnswerToATranslateQuestionWithBadRequest() {
+        when(content.findAnswerKey(5L, Lang.EN)).thenReturn(Optional.of(TRANSLATE_KEY));
+
+        assertThatThrownBy(() -> service.submitAnswer(USER, 5L, 0, Lang.EN))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verify(attempts, never()).save(any(Attempt.class));
+    }
+
+    @Test
+    void shouldReturnNotFoundForTextAnswerToUnknownQuestion() {
+        when(content.findAnswerKey(99L, Lang.EN)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.submitTextAnswer(USER, 99L, "text", Lang.EN))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void shouldGradeListenQuestionByIndexWithoutScore() {
+        when(content.findAnswerKey(6L, Lang.EN)).thenReturn(Optional.of(
+                new AnswerKey(1, "The build.", 3, com.itlingo.content.QuestionType.LISTEN)));
+        when(attempts.existsByUserIdAndQuestionIdAndCorrectTrue(USER, 6L)).thenReturn(false);
+        givenStatsAreSaved();
+
+        ProgressService.AnswerResult result = service.submitAnswer(USER, 6L, 1, Lang.EN);
+
+        assertThat(result.correct()).isTrue();
+        assertThat(result.correctIndex()).isEqualTo(1);
+        assertThat(result.score()).isNull();
+        assertThat(result.expected()).isNull();
+        verify(content, never()).gradeText(anyLong(), anyString());
+    }
 }

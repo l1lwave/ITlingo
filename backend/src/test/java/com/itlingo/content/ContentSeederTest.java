@@ -544,4 +544,65 @@ class ContentSeederTest {
                 .hasMessageContaining("a-typo");
         verify(flashcards, never()).save(any(Flashcard.class));
     }
+
+    // --- exercise types (ADR 0007) ---
+
+    private static final StarterQuestion TRANSLATE_QUESTION = StarterQuestion.translate(TranslationDirection.EN_RU,
+            "The release is on Friday.", "Future plans.", "Планы.", "Релиз в пятницу.", "Выпуск в пятницу.");
+
+    private static final StarterQuestion LISTEN_QUESTION = StarterQuestion.listen("Yesterday I fixed the build.",
+            "What was fixed?", "Что исправили?", 1, "The build.", "Сборку.",
+            List.of(new StarterOption("Tests", "Тесты"), new StarterOption("The build", "Сборка")));
+
+    @Test
+    void shouldInsertTranslateAndListenQuestionsWithTheirFields() {
+        FakeDb db = new FakeDb();
+        List<StarterTopic> starter = List.of(new StarterTopic("english-it", "english", "English", "Английский",
+                "Words", "Слова", List.of(TRANSLATE_QUESTION, LISTEN_QUESTION)));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, starter, List.of());
+
+        Result result = seeder.upsert();
+
+        assertThat(result.questionsInserted()).isEqualTo(2);
+        List<Question> saved = db.questionsByTopic.get("english");
+        Question translate = saved.get(0);
+        assertThat(translate.getType()).isEqualTo(QuestionType.TRANSLATE);
+        assertThat(translate.getDirection()).isEqualTo(TranslationDirection.EN_RU);
+        assertThat(translate.getAcceptedAnswers()).containsExactly("Релиз в пятницу.", "Выпуск в пятницу.");
+        assertThat(translate.getOptions()).isEmpty();
+        assertThat(translate.getCorrectIndex()).isEqualTo(-1);
+        assertThat(translate.explanation(Lang.RU)).isEqualTo("Планы.");
+        Question listen = saved.get(1);
+        assertThat(listen.getType()).isEqualTo(QuestionType.LISTEN);
+        assertThat(listen.getAudioText()).isEqualTo("Yesterday I fixed the build.");
+        assertThat(listen.getCorrectIndex()).isEqualTo(1);
+        assertThat(listen.optionTexts(Lang.RU)).containsExactly("Тесты", "Сборка");
+
+        // A second run inserts nothing and changes nothing.
+        Result second = seeder.upsert();
+        assertThat(second.questionsInserted()).isZero();
+        assertThat(second.russianFilled()).isZero();
+        assertThat(db.questionsByTopic.get("english")).hasSize(2);
+    }
+
+    @Test
+    void shouldNeverRewriteTheTypeOfAnExistingQuestionWithTheSamePrompt() {
+        FakeDb db = new FakeDb();
+        db.addCustomCourses();
+        Topic topic = db.addTopic(new Topic("english", "English", "Words", "Английский", "Слова",
+                db.courseBySlug.get("english-it"), 0));
+        // An existing CHOICE row whose prompt equals the starter TRANSLATE source sentence.
+        Question existing = db.addQuestion(topic, new Question(topic, "The release is on Friday.", null, 0,
+                "Old.", "Старое.", List.of(new QuestionOption("a", null))));
+        List<StarterTopic> starter = List.of(new StarterTopic("english-it", "english", "English", "Английский",
+                "Words", "Слова", List.of(TRANSLATE_QUESTION)));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, starter, List.of());
+
+        Result result = seeder.upsert();
+
+        assertThat(result.questionsInserted()).isZero();
+        assertThat(existing.getType()).isEqualTo(QuestionType.CHOICE);
+        assertThat(existing.getAcceptedAnswers()).isEmpty();
+        assertThat(existing.getCorrectIndex()).isZero();
+    }
 }

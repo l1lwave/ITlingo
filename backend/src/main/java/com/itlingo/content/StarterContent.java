@@ -10,6 +10,10 @@ import java.util.List;
  * <p>To add a topic to a course, add one {@link StarterTopic} entry to {@link #TOPICS} whose first
  * argument is the course slug (or {@link #SHARED}). {@link ContentSeeder} inserts it, with its questions,
  * into new and existing databases on the next start.
+ *
+ * <p>Exercise types (ADR 0007): a plain {@code new StarterQuestion(...)} is a CHOICE question. A translation
+ * exercise is one {@link StarterQuestion#translate} entry, a listening exercise one
+ * {@link StarterQuestion#listen} entry (questions about the same passage each repeat its audio text).
  */
 final class StarterContent {
 
@@ -25,8 +29,38 @@ final class StarterContent {
                         String descriptionRu, List<StarterQuestion> questions) {
     }
 
+    /**
+     * {@code direction} and {@code acceptedAnswers} are used only by TRANSLATE, {@code audioText} only by
+     * LISTEN. Use the six-argument constructor for CHOICE and the factories for the other types.
+     */
     record StarterQuestion(String prompt, String promptRu, int correctIndex, String explanation,
-                           String explanationRu, List<StarterOption> options) {
+                           String explanationRu, List<StarterOption> options, QuestionType type,
+                           TranslationDirection direction, String audioText, List<String> acceptedAnswers) {
+
+        /** A CHOICE question. */
+        StarterQuestion(String prompt, String promptRu, int correctIndex, String explanation,
+                        String explanationRu, List<StarterOption> options) {
+            this(prompt, promptRu, correctIndex, explanation, explanationRu, options, QuestionType.CHOICE,
+                    null, null, List.of());
+        }
+
+        /**
+         * A TRANSLATE question. {@code source} is the sentence to translate (in the source language of
+         * {@code direction}); it is shown in both UI languages, so there is no Russian prompt. 1 to 5
+         * accepted answers; the first is the reference translation.
+         */
+        static StarterQuestion translate(TranslationDirection direction, String source, String explanation,
+                                         String explanationRu, String... acceptedAnswers) {
+            return new StarterQuestion(source, null, -1, explanation, explanationRu, List.of(),
+                    QuestionType.TRANSLATE, direction, null, List.of(acceptedAnswers));
+        }
+
+        /** A LISTEN question: a choice question about the English passage {@code audioText}. */
+        static StarterQuestion listen(String audioText, String prompt, String promptRu, int correctIndex,
+                                      String explanation, String explanationRu, List<StarterOption> options) {
+            return new StarterQuestion(prompt, promptRu, correctIndex, explanation, explanationRu, options,
+                    QuestionType.LISTEN, null, audioText, List.of());
+        }
 
         List<String> optionTextsRu() {
             return options.stream().map(StarterOption::textRu).toList();

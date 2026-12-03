@@ -35,14 +35,17 @@ class StarterContentTest {
     @Test
     void shouldHaveRussianPromptAndExplanationForEveryStarterQuestion() {
         allQuestions().forEach(q -> {
-            assertThat(q.promptRu()).as("promptRu of %s", q.prompt()).isNotBlank();
+            // A TRANSLATE prompt is the source sentence, shown as is in both languages (ADR 0007).
+            if (q.type() != QuestionType.TRANSLATE) {
+                assertThat(q.promptRu()).as("promptRu of %s", q.prompt()).isNotBlank();
+            }
             assertThat(q.explanationRu()).as("explanationRu of %s", q.prompt()).isNotBlank();
         });
     }
 
     @Test
     void shouldHaveCorrectIndexInsideOptionsForEveryStarterQuestion() {
-        allQuestions().forEach(q -> assertThat(q.correctIndex())
+        allQuestions().filter(q -> q.type() != QuestionType.TRANSLATE).forEach(q -> assertThat(q.correctIndex())
                 .as("correctIndex of %s", q.prompt())
                 .isBetween(0, q.options().size() - 1));
     }
@@ -99,5 +102,55 @@ class StarterContentTest {
         assertThat(slugs).containsSubsequence("python-basics", "python-functions");
         assertThat(slugs).containsSubsequence("js-basics", "js-async");
         assertThat(slugs).containsSubsequence("it-vocabulary", "it-teamwork", "interview-english");
+    }
+
+    // --- exercise types (ADR 0007) ---
+
+    @Test
+    void shouldBuildAValidQuestionFromEveryStarterQuestion() {
+        // Question.translate / Question.listen validate the type-specific fields; this fails on bad data
+        // before the seeder would fail at startup.
+        Topic topic = new Topic("t", "T", "T");
+        allQuestions().forEach(q -> assertThat(ContentSeeder.newQuestion(topic, q).getType())
+                .as("type of %s", q.prompt()).isEqualTo(q.type()));
+    }
+
+    @Test
+    void shouldHaveTypeSpecificFieldsOnlyWhereTheyBelong() {
+        allQuestions().forEach(q -> {
+            switch (q.type()) {
+                case TRANSLATE -> {
+                    assertThat(q.direction()).as("direction of %s", q.prompt()).isNotNull();
+                    assertThat(q.acceptedAnswers()).as("answers of %s", q.prompt()).hasSizeBetween(1, 5);
+                    assertThat(q.options()).as("options of %s", q.prompt()).isEmpty();
+                    assertThat(q.audioText()).isNull();
+                }
+                case LISTEN -> {
+                    assertThat(q.audioText()).as("audioText of %s", q.prompt()).isNotBlank();
+                    assertThat(q.direction()).isNull();
+                    assertThat(q.acceptedAnswers()).isEmpty();
+                }
+                case CHOICE -> {
+                    assertThat(q.direction()).isNull();
+                    assertThat(q.audioText()).isNull();
+                    assertThat(q.acceptedAnswers()).isEmpty();
+                }
+            }
+        });
+    }
+
+    @Test
+    void shouldBuildTranslateAndListenEntriesWithTheFactories() {
+        StarterQuestion translate = StarterQuestion.translate(TranslationDirection.RU_EN, "Привет.", "Hi.", "Привет.",
+                "Hello.", "Hi.");
+        StarterQuestion listen = StarterQuestion.listen("Passage.", "What?", "Что?", 0, "E.", "Е.",
+                List.of(new StarterContent.StarterOption("a", null)));
+
+        assertThat(translate.type()).isEqualTo(QuestionType.TRANSLATE);
+        assertThat(translate.promptRu()).isNull();
+        assertThat(translate.correctIndex()).isEqualTo(-1);
+        assertThat(translate.acceptedAnswers()).containsExactly("Hello.", "Hi.");
+        assertThat(listen.type()).isEqualTo(QuestionType.LISTEN);
+        assertThat(listen.audioText()).isEqualTo("Passage.");
     }
 }

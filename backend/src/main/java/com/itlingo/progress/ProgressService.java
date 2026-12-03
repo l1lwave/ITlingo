@@ -2,8 +2,11 @@ package com.itlingo.progress;
 
 import com.itlingo.content.ContentService;
 import com.itlingo.content.ContentService.AnswerKey;
+import com.itlingo.content.ContentService.TextGrade;
 import com.itlingo.content.ContentService.TopicQuestionView;
 import com.itlingo.content.Lang;
+import com.itlingo.content.Question;
+import com.itlingo.content.QuestionType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -21,6 +24,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class ProgressService {
 
     static final int XP_PER_CORRECT_ANSWER = 10;
+
+    /** Selected and correct index of a TRANSLATE answer, which has no options. */
+    static final int NO_OPTION = -1;
 
     /** Maximum number of questions returned by {@link #mistakes} (ADR 0006). */
     static final int MISTAKES_LIMIT = 20;
@@ -40,15 +46,58 @@ public class ProgressService {
         this.content = content;
     }
 
+    /**
+     * Grades an option answer to a CHOICE or LISTEN question.
+     *
+     * @throws ResponseStatusException 404 for an unknown question; 400 for a TRANSLATE question (it needs
+     *                                 a text) or an index outside the options
+     */
     @Transactional
     public AnswerResult submitAnswer(String userId, long questionId, int selectedIndex, Lang lang) {
         AnswerKey key = content.findAnswerKey(questionId, lang)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Question not found"));
+        if (key.type() == QuestionType.TRANSLATE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This question needs a text answer");
+        }
         if (selectedIndex < 0 || selectedIndex >= key.optionCount()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected option is out of range");
         }
 
         boolean correct = selectedIndex == key.correctIndex();
+        return record(userId, questionId, selectedIndex, correct, key.correctIndex(), key.explanation(),
+                null, null);
+    }
+
+    /**
+     * Grades a text answer to a TRANSLATE question (ADR 0007). The text itself is not stored; the attempt
+     * is recorded with selected index -1 so progress and mistakes (ADR 0006) work as for choice questions.
+     *
+     * @throws ResponseStatusException 404 for an unknown question; 400 for a CHOICE or LISTEN question (it
+     *                                 needs an option index) or a blank text or one longer than
+     *                                 {@link Question#MAX_ANSWER_LENGTH}
+     */
+    @Transactional
+    public AnswerResult submitTextAnswer(String userId, long questionId, String text, Lang lang) {
+        // Re-checked here although the controller validates it too: the service never trusts its caller.
+        if (text == null || text.isBlank() || text.length() > Question.MAX_ANSWER_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Text must be 1 to " + Question.MAX_ANSWER_LENGTH + " characters");
+        }
+        AnswerKey key = content.findAnswerKey(questionId, lang)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Question not found"));
+        if (key.type() != QuestionType.TRANSLATE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This question needs an option index");
+        }
+        TextGrade grade = content.gradeText(questionId, text)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Question not found"));
+
+        return record(userId, questionId, NO_OPTION, grade.passed(), NO_OPTION, key.explanation(),
+                grade.score(), grade.expected());
+    }
+
+    /** Saves the attempt, applies the XP and streak rules (same for every question type) and builds the result. */
+    private AnswerResult record(String userId, long questionId, int selectedIndex, boolean correct,
+                                int correctIndex, String explanation, Integer score, String expected) {
         // XP is awarded only the first time a question is answered correctly.
         boolean firstCorrect = correct && !attempts.existsByUserIdAndQuestionIdAndCorrectTrue(userId, questionId);
 
@@ -61,8 +110,9 @@ public class ProgressService {
         userStats.recordActivity(LocalDate.now());
         stats.save(userStats);
 
-        return new AnswerResult(correct, key.correctIndex(), key.explanation(),
-                firstCorrect ? XP_PER_CORRECT_ANSWER : 0, userStats.getXp(), userStats.getStreakDays());
+        return new AnswerResult(correct, correctIndex, explanation,
+                firstCorrect ? XP_PER_CORRECT_ANSWER : 0, userStats.getXp(), userStats.getStreakDays(),
+                score, expected);
     }
 
     @Transactional
@@ -120,8 +170,18 @@ public class ProgressService {
         return stats.findById(userId).orElseGet(() -> stats.save(new UserStats(userId)));
     }
 
+    /**
+     * {@code correctIndex} is -1 for TRANSLATE. {@code score} (0..100) and {@code expected} (the closest
+     * accepted answer) are set only for TRANSLATE and are null otherwise.
+     */
     public record AnswerResult(boolean correct, int correctIndex, String explanation,
-                               int xpGained, int totalXp, int streakDays) {
+                               int xpGained, int totalXp, int streakDays, Integer score, String expected) {
+
+        /** Result of a CHOICE or LISTEN answer. */
+        public AnswerResult(boolean correct, int correctIndex, String explanation,
+                            int xpGained, int totalXp, int streakDays) {
+            this(correct, correctIndex, explanation, xpGained, totalXp, streakDays, null, null);
+        }
     }
 
     public record StatsView(int xp, int streakDays) {
