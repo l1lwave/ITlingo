@@ -60,6 +60,7 @@ const ru: RussianMessages = {
 
   'nav.label': 'Навигация',
   'nav.path': 'Путь',
+  'nav.practice': 'Практика',
   'nav.profile': 'Профиль',
 
   'mascot.label': 'Байт, маскот ITlingo',
@@ -93,6 +94,20 @@ const ru: RussianMessages = {
   'mistakes.backToPractice': 'К практике',
   'mistakes.completeTitle': 'Ошибки разобраны!',
   'mistakes.completeSubtitle': 'Исправлено: {fixed} из {total}',
+
+  'practice.title': 'Практика',
+  'practice.mistakesTitle': 'Работа над ошибками',
+  'practice.mistakesCount': { one: '{n} вопрос', few: '{n} вопроса', many: '{n} вопросов' },
+  'practice.cardsTitle': 'Карточки: английский для IT',
+  'practice.cardsKnown': '{known} из {total} знаете',
+
+  'cards.close': 'Закрыть',
+  'cards.flipHint': 'Нажмите, чтобы перевернуть',
+  'cards.again': 'Ещё раз',
+  'cards.know': 'Знаю',
+  'cards.doneTitle': 'Все карточки изучены!',
+  'cards.restart': 'Пройти заново',
+  'cards.back': 'К практике',
 };
 
 export default ru;
