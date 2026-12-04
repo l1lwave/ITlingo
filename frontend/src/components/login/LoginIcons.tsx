@@ -1,3 +1,5 @@
+import { ByteFace } from '../mascot';
+
 type IconProps = { className?: string };
 
 // Apple logo for the "Continue with Apple" button.
@@ -42,16 +44,11 @@ export function MailIcon({ className }: IconProps) {
   );
 }
 
-// "IT" mark on the teal-to-blue gradient tile. Decorative: the app name is shown next to it.
+// Byte's square face in a tile with a soft glow. Decorative: the app name is shown next to it.
 export function ItlingoLogo() {
   return (
     <div className="login-logo" aria-hidden="true">
-      <svg width="26" height="26" viewBox="0 0 26 26" fill="#05070d">
-        <rect x="4" y="4" width="3.6" height="13" rx="1" />
-        <rect x="9.6" y="4" width="12.4" height="3.4" rx="1" />
-        <rect x="14" y="4" width="3.6" height="13" rx="1" />
-        <rect x="4" y="19.6" width="18" height="2.6" rx="1.3" opacity={0.8} />
-      </svg>
+      <ByteFace size={40} />
     </div>
   );
 }

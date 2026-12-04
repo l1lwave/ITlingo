@@ -7,6 +7,9 @@ import { saveLastLoginMethod } from './loginStorage';
 
 type Props = {
   hidden: boolean;
+  // Sign-in or register; the parent owns it so it can pick the Byte line above the brand row.
+  mode: EmailMode;
+  onModeChange: (mode: EmailMode) => void;
   emailRef: RefObject<HTMLInputElement | null>;
   onLogin: (session: Session) => void;
 };
@@ -15,9 +18,8 @@ const ALERT_ID = 'login-email-alert';
 const PASSWORD_HINT_ID = 'login-password-hint';
 
 // Email sign-in panel; the "No account? Create one" link switches it to registration in place.
-export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
+export default function EmailForm({ hidden, mode, onModeChange, emailRef, onLogin }: Props) {
   const { t } = useI18n();
-  const [mode, setMode] = useState<EmailMode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -54,7 +56,7 @@ export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
   };
 
   const switchMode = () => {
-    setMode(isRegister ? 'login' : 'register');
+    onModeChange(isRegister ? 'login' : 'register');
     setError(null);
   };
 

@@ -205,14 +205,43 @@
   margin-bottom: 20px;
 }
 
+/* Byte's square face (ByteFace) fills the tile; the glow sits on the tile, not the SVG. */
 .login-screen .login-logo {
+  flex-shrink: 0;
   width: 40px;
   height: 40px;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--login-teal), var(--login-blue));
-  display: grid;
-  place-items: center;
+  overflow: hidden;
+  background: #071318;
   box-shadow: 0 6px 24px rgba(0, 255, 163, 0.25);
+}
+
+.login-screen .login-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Byte and a short line above the brand row (landing and sign-in screens). Static: no bounce. */
+.login-screen .login-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+  text-align: center;
+}
+
+.login-screen .login-hero .byte {
+  flex-shrink: 0;
+}
+
+.login-screen .login-hero-line {
+  margin: 0;
+  max-width: 320px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #aeb4bd;
 }
 
 .login-screen .login-app-name {

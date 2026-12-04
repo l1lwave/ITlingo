@@ -8,6 +8,8 @@ import EmailForm from '../components/login/EmailForm';
 import LoginOptions from '../components/login/LoginOptions';
 import { ItlingoLogo } from '../components/login/LoginIcons';
 import { readLastLoginMethod } from '../components/login/loginStorage';
+import LoginHero from '../components/login/LoginHero';
+import type { EmailMode } from '../components/login/emailFormRules';
 import { useThemeColor } from '../components/login/useThemeColor';
 
 type Props = { onLogin: (session: Session) => void };
@@ -23,6 +25,7 @@ const PROVIDER_TOASTS = {
 export default function LoginPage({ onLogin }: Props) {
   const { t } = useI18n();
   const [emailOpen, setEmailOpen] = useState(false);
+  const [emailMode, setEmailMode] = useState<EmailMode>('login');
   // The toast keeps a key, not text, so it follows a language switch while visible.
   const [toast, setToast] = useState<{ key: MessageKey | null; visible: boolean }>({ key: null, visible: false });
   const [lastMethod] = useState(readLastLoginMethod);
@@ -97,6 +100,14 @@ export default function LoginPage({ onLogin }: Props) {
         </div>
 
         <section className="login-bottom">
+          {/* Register shows its own Byte greeting inside the form, so the hero steps aside there. */}
+          {!(emailOpen && emailMode === 'register') && (
+            emailOpen ? (
+              <LoginHero mood="happy" line="login.heroSignIn" />
+            ) : (
+              <LoginHero mood="wave" line="login.heroLanding" />
+            )
+          )}
           <div className="login-brand">
             <ItlingoLogo />
             <h1 className="login-app-name">ITlingo</h1>
@@ -119,7 +130,13 @@ export default function LoginPage({ onLogin }: Props) {
               onProvider={(provider) => showToast(PROVIDER_TOASTS[provider])}
               onEmail={openEmail}
             />
-            <EmailForm hidden={!emailOpen} emailRef={emailInputRef} onLogin={onLogin} />
+            <EmailForm
+              hidden={!emailOpen}
+              mode={emailMode}
+              onModeChange={setEmailMode}
+              emailRef={emailInputRef}
+              onLogin={onLogin}
+            />
           </div>
 
           <p className="login-legal">

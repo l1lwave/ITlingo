@@ -22,6 +22,8 @@ const ru: RussianMessages = {
   'login.toLogin': 'Уже есть аккаунт? Войти',
   'login.registerTitle': 'Привет, я Байт!',
   'login.registerLine': 'Создай аккаунт и начни первый урок.',
+  'login.heroLanding': 'Войдите, чтобы продолжить',
+  'login.heroSignIn': 'С возвращением!',
   'login.passwordHint': 'Не меньше 6 символов',
   'login.privacyPolicy': 'Политика конфиденциальности',
   'login.termsOfUse': 'Условия использования',
