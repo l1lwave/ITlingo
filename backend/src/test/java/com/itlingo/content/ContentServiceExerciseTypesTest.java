@@ -10,6 +10,7 @@ import com.itlingo.content.ContentService.PairGrade;
 import com.itlingo.content.ContentService.QuestionView;
 import com.itlingo.content.ContentService.TopicQuestionView;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,9 +68,20 @@ class ContentServiceExerciseTypesTest {
                 id);
     }
 
+    private static final long SEED = 0x5EED_1234_ABCDL;
+
     private static Question match(long id) {
-        return withId(Question.match(TOPIC, "Match the pairs", "Сопоставьте пары", "Verbs.", "Глаголы.", PAIRS), id);
+        return match(id, SEED);
     }
+
+    private static Question match(long id, long seed) {
+        Question q = withId(Question.match(TOPIC, "Match the pairs", "Сопоставьте пары", "Verbs.", "Глаголы.",
+                PAIRS), id);
+        q.assignShuffleSeedIfMissing(seed);
+        return q;
+    }
+
+
 
     /** The answer that pairs every shown left item with its partner in the shown right list. */
     private static List<IndexPair> rightAnswer(QuestionView view) {
@@ -233,5 +245,54 @@ class ContentServiceExerciseTypesTest {
         when(questions.findById(13L)).thenReturn(Optional.of(match(13L)));
 
         assertThat(service.gradeText(13L, "deploy")).isEmpty();
+    }
+
+    // --- secret shuffle seed (review of F1) ---
+
+    private List<List<String>> sidesOf(Question q) {
+        when(topics.findBySlug("english")).thenReturn(Optional.of(TOPIC));
+        when(questions.findByTopicSlugOrderByIdAsc("english")).thenReturn(List.of(q));
+        QuestionView view = service.listQuestions("english", Lang.EN).orElseThrow().get(0);
+        return List.of(view.left(), view.right());
+    }
+
+    @Test
+    void shouldShowDifferentOrdersForTheSameIdAndSizeWithDifferentSeeds() {
+        List<List<String>> a = sidesOf(match(13L, 1L));
+        List<List<String>> b = sidesOf(match(13L, 2L));
+        List<List<String>> c = sidesOf(match(13L, 3L));
+
+        // Same id and pair count; only the secret seed differs.
+        assertThat(java.util.Set.of(a, b, c)).hasSizeGreaterThan(1);
+    }
+
+    @Test
+    void shouldNotDeriveTheOrderFromTheIdSoAKnownIdRevealsNothing() {
+        // The order follows the seed alone: other ids with the same seed show the same order, and the order
+        // for a known id changes with the (unknown) seed.
+        assertThat(sidesOf(match(1L, SEED))).isEqualTo(sidesOf(match(999L, SEED)));
+        java.util.Set<List<List<String>>> ordersForId13 = new java.util.HashSet<>();
+        for (long seed = 100; seed < 110; seed++) {
+            ordersForId13.add(sidesOf(match(13L, seed)));
+        }
+        assertThat(ordersForId13).hasSizeGreaterThan(3);
+    }
+
+    @Test
+    void shouldGradeWithTheStoredSeedSoTheShownOrderMapsBack() {
+        Question seeded = match(13L, -42L);
+        QuestionView view = viewOf(seeded);
+        when(questions.findById(13L)).thenReturn(Optional.of(seeded));
+
+        assertThat(service.gradePairs(13L, rightAnswer(view))).contains(new PairGrade(100, true));
+    }
+
+    @Test
+    void shouldNeverSendTheSeedInAView() throws Exception {
+        String json = new ObjectMapper().writeValueAsString(viewOf(match(13L, 987654321L)));
+
+        assertThat(json).doesNotContain("seed").doesNotContain("987654321");
+        assertThat(Arrays.stream(QuestionView.class.getRecordComponents()).map(c -> c.getName()))
+                .doesNotContain("shuffleSeed");
     }
 }

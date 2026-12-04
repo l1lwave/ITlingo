@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
-// Pure functions; checks the properties over many question ids instead of fixed orders.
+// Pure functions; checks the properties over many shuffle seeds instead of fixed orders.
 class ExerciseShuffleTest {
 
     private static final List<BankWord> BANK = List.of(
@@ -20,7 +20,7 @@ class ExerciseShuffleTest {
     }
 
     @Test
-    void shouldReturnTheSameOrderForTheSameQuestionId() {
+    void shouldReturnTheSameOrderForTheSameSeed() {
         assertThat(ExerciseShuffle.bankOrder(42L, BANK)).isEqualTo(ExerciseShuffle.bankOrder(42L, BANK));
         assertThat(ExerciseShuffle.leftOrder(42L, 5)).isEqualTo(ExerciseShuffle.leftOrder(42L, 5));
         assertThat(ExerciseShuffle.rightOrder(42L, 5)).isEqualTo(ExerciseShuffle.rightOrder(42L, 5));
@@ -70,5 +70,15 @@ class ExerciseShuffleTest {
     @Test
     void shouldApplyAnOrderToAList() {
         assertThat(ExerciseShuffle.apply(new int[] {2, 0, 1}, List.of("a", "b", "c"))).containsExactly("c", "a", "b");
+    }
+
+    @Test
+    void shouldGiveDifferentOrdersForDifferentSeedsOfTheSameSize() {
+        java.util.Set<List<Integer>> orders = new java.util.HashSet<>();
+        for (long seed = 0; seed < 20; seed++) {
+            orders.add(Arrays.stream(ExerciseShuffle.rightOrder(seed, 6)).boxed().toList());
+        }
+
+        assertThat(orders).hasSizeGreaterThan(10);
     }
 }

@@ -219,8 +219,8 @@ public class ContentService {
 
     /**
      * Grades a MATCH answer (ADR 0008). The indexes refer to the shuffled {@code left} and {@code right}
-     * lists of the question view; they are mapped back with the same deterministic order
-     * ({@link ExerciseShuffle}). The answer is correct only when it has one pair per stored pair and every
+     * lists of the question view; they are mapped back with the same order, rebuilt from the question's
+     * stored shuffle seed ({@link ExerciseShuffle}). The answer is correct only when it has one pair per stored pair and every
      * pair is right; {@code score} is the percent of right pairs out of all stored pairs, floored.
      *
      * <p>The caller validates the request (see {@code ProgressService#submitPairAnswer}): indexes in range,
@@ -235,8 +235,8 @@ public class ContentService {
                 .filter(q -> q.getType() == QuestionType.MATCH)
                 .map(q -> {
                     int size = q.getPairs().size();
-                    int[] left = ExerciseShuffle.leftOrder(q.getId(), size);
-                    int[] right = ExerciseShuffle.rightOrder(q.getId(), size);
+                    int[] left = ExerciseShuffle.leftOrder(q.shuffleSeedOrZero(), size);
+                    int[] right = ExerciseShuffle.rightOrder(q.shuffleSeedOrZero(), size);
                     int rightPairs = 0;
                     for (IndexPair pair : answer) {
                         if (pair.left() < 0 || pair.left() >= size || pair.right() < 0 || pair.right() >= size) {
@@ -260,16 +260,16 @@ public class ContentService {
     private record Shown(List<String> bank, List<String> left, List<String> right) {
 
         static Shown of(Question q) {
-            long id = q.getId() == null ? 0 : q.getId();
+            long seed = q.shuffleSeedOrZero();
             List<BankWord> bankWords = q.getBankWords();
-            List<String> bank = ExerciseShuffle.apply(ExerciseShuffle.bankOrder(id, bankWords), bankWords).stream()
+            List<String> bank = ExerciseShuffle.apply(ExerciseShuffle.bankOrder(seed, bankWords), bankWords).stream()
                     .map(BankWord::getWord)
                     .toList();
             List<QuestionPair> pairs = q.getPairs();
-            List<String> left = ExerciseShuffle.apply(ExerciseShuffle.leftOrder(id, pairs.size()), pairs).stream()
+            List<String> left = ExerciseShuffle.apply(ExerciseShuffle.leftOrder(seed, pairs.size()), pairs).stream()
                     .map(QuestionPair::getLeft)
                     .toList();
-            List<String> right = ExerciseShuffle.apply(ExerciseShuffle.rightOrder(id, pairs.size()), pairs).stream()
+            List<String> right = ExerciseShuffle.apply(ExerciseShuffle.rightOrder(seed, pairs.size()), pairs).stream()
                     .map(QuestionPair::getRight)
                     .toList();
             return new Shown(bank, left, right);

@@ -100,6 +100,12 @@ public class Question {
     @OrderColumn(name = "position")
     private List<QuestionPair> pairs = new ArrayList<>();
 
+    // ADR 0008: secret seed of the WORD_BANK / MATCH shuffle (see ExerciseShuffle), set by the seeder from
+    // SecureRandom on insert. Nullable so rows created before it stay valid with ddl-auto update. It is a
+    // server secret: no getter is public, no view or response carries it, and it is never logged.
+    @Column(name = "shuffle_seed")
+    private Long shuffleSeed;
+
     /** Maximum length of an accepted answer and of a learner's text answer. */
     public static final int MAX_ANSWER_LENGTH = 500;
 
@@ -355,6 +361,22 @@ public class Question {
     public List<QuestionPair> getPairs() {
         return getType() == QuestionType.MATCH ? Collections.unmodifiableList(pairs) : List.of();
     }
+
+    /**
+     * Sets the shuffle seed if none is set yet (an existing seed is never changed, or clients' answers to the
+     * shown order would be graded against another order).
+     */
+    void assignShuffleSeedIfMissing(long seed) {
+        if (shuffleSeed == null) {
+            shuffleSeed = seed;
+        }
+    }
+
+    /** Package-private: the seed must never leave the content module. Null for older rows and other types. */
+    Long getShuffleSeed() { return shuffleSeed; }
+
+    /** The seed for {@link ExerciseShuffle}; 0 when missing, so a row without a seed still works. */
+    long shuffleSeedOrZero() { return shuffleSeed == null ? 0 : shuffleSeed; }
 
     public String prompt(Lang lang) {
         return lang.pick(prompt, promptRu);

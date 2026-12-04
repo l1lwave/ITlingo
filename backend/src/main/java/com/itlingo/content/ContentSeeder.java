@@ -4,6 +4,7 @@ import com.itlingo.content.StarterContent.StarterCourse;
 import com.itlingo.content.StarterContent.StarterQuestion;
 import com.itlingo.content.StarterContent.StarterTopic;
 import com.itlingo.content.StarterFlashcards.StarterFlashcard;
+import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class ContentSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ContentSeeder.class);
+
+    /** Source of the secret shuffle seeds; SecureRandom is thread-safe. */
+    private static final SecureRandom SHUFFLE_SEEDS = new SecureRandom();
 
     private final CourseRepository courses;
     private final TopicRepository topics;
@@ -216,10 +220,21 @@ public class ContentSeeder implements CommandLineRunner {
     }
 
     /**
-     * The type and its fields (direction, audio text, accepted answers, bank words, pairs; ADR 0007 and
-     * ADR 0008) are set only here, on insert: existing questions are never rewritten.
+     * The type and its fields (direction, audio text, accepted answers, bank words, pairs, shuffle seed;
+     * ADR 0007 and ADR 0008) are set only here, on insert: existing questions are never rewritten.
      */
     static Question newQuestion(Topic topic, StarterQuestion sq) {
+        Question question = buildQuestion(topic, sq);
+        if (sq.type() == QuestionType.WORD_BANK || sq.type() == QuestionType.TRANSCRIBE
+                || sq.type() == QuestionType.MATCH) {
+            // Secret per-question shuffle seed (ADR 0008), so the shown order cannot be recomputed from the
+            // id and the source code. Never logged.
+            question.assignShuffleSeedIfMissing(SHUFFLE_SEEDS.nextLong());
+        }
+        return question;
+    }
+
+    private static Question buildQuestion(Topic topic, StarterQuestion sq) {
         List<QuestionOption> options = sq.options().stream()
                 .map(o -> new QuestionOption(o.text(), o.textRu()))
                 .toList();

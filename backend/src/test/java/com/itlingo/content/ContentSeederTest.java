@@ -642,11 +642,33 @@ class ContentSeederTest {
         assertThat(saved.get(1).getAudioText()).isEqualTo("The build is green.");
         assertThat(saved.get(2).getAudioText()).isEqualTo("The build is red.");
         assertThat(saved.get(3).getPairs()).hasSize(2);
+        // Every new-type question gets a secret shuffle seed on insert; distinct seeds per question.
+        assertThat(saved).extracting(Question::getShuffleSeed).doesNotContainNull().doesNotHaveDuplicates();
+        Long seedBefore = saved.get(3).getShuffleSeed();
 
         Result second = seeder.upsert();
         assertThat(second.questionsInserted()).isZero();
         assertThat(second.russianFilled()).isZero();
         assertThat(db.questionsByTopic.get("english")).hasSize(4);
+        assertThat(saved.get(3).getShuffleSeed()).isEqualTo(seedBefore);
+    }
+
+    @Test
+    void shouldGiveEveryNewTypeStarterQuestionASeedAndOlderTypesNone() {
+        Topic topic = new Topic("t", "T", "T");
+        StarterContent.TOPICS.stream().flatMap(t -> t.questions().stream()).forEach(sq -> {
+            Long seed = ContentSeeder.newQuestion(topic, sq).getShuffleSeed();
+            if (sq.type() == QuestionType.WORD_BANK || sq.type() == QuestionType.TRANSCRIBE
+                    || sq.type() == QuestionType.MATCH) {
+                assertThat(seed).as("seed of %s", sq.prompt()).isNotNull();
+            } else {
+                assertThat(seed).as("seed of %s", sq.prompt()).isNull();
+            }
+        });
+        for (StarterQuestion sq : List.of(WORD_BANK_QUESTION, TRANSCRIBE_GREEN, MATCH_QUESTION)) {
+            assertThat(ContentSeeder.newQuestion(topic, sq).getShuffleSeed()).as(sq.prompt()).isNotNull();
+        }
+        assertThat(ContentSeeder.newQuestion(topic, KEYWORD_QUESTION).getShuffleSeed()).isNull();
     }
 
     @Test
