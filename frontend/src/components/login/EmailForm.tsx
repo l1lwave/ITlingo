@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { api, type Session } from '../../api';
 import { messageText, useI18n, type Message } from '../../i18n';
+import { Byte } from '../mascot';
 import { errorMessage, validate, type EmailField, type EmailMode } from './emailFormRules';
 import { saveLastLoginMethod } from './loginStorage';
 
@@ -11,6 +12,7 @@ type Props = {
 };
 
 const ALERT_ID = 'login-email-alert';
+const PASSWORD_HINT_ID = 'login-password-hint';
 
 // Email sign-in panel; the "No account? Create one" link switches it to registration in place.
 export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
@@ -56,21 +58,39 @@ export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
     setError(null);
   };
 
-  // Marks the field the current error is about, and links it to the alert text.
-  const fieldA11y = (field: EmailField) =>
-    error?.field === field ? { 'aria-invalid': true, 'aria-describedby': ALERT_ID } : {};
+  // Links each field to its hint (register password only) and to the alert text when it is the
+  // field the current error is about. Sign-in gets exactly the attributes it had before.
+  const fieldA11y = (field: EmailField) => {
+    const hintId = isRegister && field === 'password' ? PASSWORD_HINT_ID : null;
+    const errorId = error?.field === field ? ALERT_ID : null;
+    const describedBy = [hintId, errorId].filter(Boolean).join(' ');
+    return {
+      ...(error?.field === field ? { 'aria-invalid': true } : {}),
+      ...(describedBy ? { 'aria-describedby': describedBy } : {}),
+    };
+  };
+
+  // Register mode shows visible labels; sign-in keeps the labels screen-reader only.
+  const labelClass = isRegister ? 'login-label' : 'login-sr-only';
 
   return (
     <form
-      className="login-panel login-email"
+      className={isRegister ? 'login-panel login-email login-email-register' : 'login-panel login-email'}
       data-hidden={hidden ? 'true' : 'false'}
       aria-hidden={hidden}
       onSubmit={submit}
       noValidate
     >
       {isRegister && (
-        <>
-          <label className="login-sr-only" htmlFor="login-name">{t('login.nameLabel')}</label>
+        <header className="login-register-head">
+          <Byte mood="wave" size={96} />
+          <h2 className="login-register-title">{t('login.registerTitle')}</h2>
+          <p className="login-register-line">{t('login.registerLine')}</p>
+        </header>
+      )}
+      {isRegister && (
+        <div className="login-field-group">
+          <label className={labelClass} htmlFor="login-name">{t('login.nameLabel')}</label>
           <input
             ref={nameRef}
             id="login-name"
@@ -83,44 +103,60 @@ export default function EmailForm({ hidden, emailRef, onLogin }: Props) {
             onChange={(e) => setName(e.target.value)}
             {...fieldA11y('name')}
           />
-        </>
+        </div>
       )}
-      <label className="login-sr-only" htmlFor="login-email">{t('login.emailLabel')}</label>
-      <input
-        ref={emailRef}
-        id="login-email"
-        className="login-field"
-        type="email"
-        inputMode="email"
-        autoComplete="email"
-        autoCapitalize="none"
-        spellCheck={false}
-        placeholder={t('login.emailLabel')}
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        {...fieldA11y('email')}
-      />
-      <label className="login-sr-only" htmlFor="login-password">{t('login.passwordLabel')}</label>
-      <input
-        ref={passwordRef}
-        id="login-password"
-        className="login-field"
-        type="password"
-        autoComplete={isRegister ? 'new-password' : 'current-password'}
-        placeholder={t('login.passwordLabel')}
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        {...fieldA11y('password')}
-      />
+      <div className="login-field-group">
+        <label className={labelClass} htmlFor="login-email">{t('login.emailLabel')}</label>
+        <input
+          ref={emailRef}
+          id="login-email"
+          className="login-field"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={t('login.emailLabel')}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          {...fieldA11y('email')}
+        />
+      </div>
+      <div className="login-field-group">
+        <label className={labelClass} htmlFor="login-password">{t('login.passwordLabel')}</label>
+        <input
+          ref={passwordRef}
+          id="login-password"
+          className="login-field"
+          type="password"
+          autoComplete={isRegister ? 'new-password' : 'current-password'}
+          placeholder={t('login.passwordLabel')}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          {...fieldA11y('password')}
+        />
+        {isRegister && (
+          <p id={PASSWORD_HINT_ID} className="login-hint">{t('login.passwordHint')}</p>
+        )}
+      </div>
       {error && (
         <p id={ALERT_ID} className="login-alert" role="alert">
           {messageText(t, error.message)}
         </p>
       )}
-      <button className="login-btn login-btn-light" type="submit" disabled={busy} aria-busy={busy}>
+      <button
+        className={isRegister ? 'login-btn login-btn-teal' : 'login-btn login-btn-light'}
+        type="submit"
+        disabled={busy}
+        aria-busy={busy}
+      >
         {isRegister ? t('login.createAccount') : t('login.signIn')}
       </button>
-      <button className="login-switch" type="button" onClick={switchMode}>
+      <button
+        className={isRegister ? 'login-switch login-switch-secondary' : 'login-switch'}
+        type="button"
+        onClick={switchMode}
+      >
         {isRegister ? t('login.toLogin') : t('login.toRegister')}
       </button>
     </form>
