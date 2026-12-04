@@ -77,6 +77,18 @@ if [[ "$body" != \[\{* ]]; then
   exit 1
 fi
 
+# F5: Hibernate must not put CHECK constraints on columns (an enum check is never updated by ddl-auto update,
+# so a new enum value breaks inserts later). Read-only query; skipped when the mysql client is missing.
+if command -v mysql >/dev/null 2>&1; then
+  checks="$(MYSQL_PWD="${SPRING_DATASOURCE_PASSWORD:-root}" mysql -u"${SPRING_DATASOURCE_USERNAME:-root}" -N -B -e \
+    "SELECT CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='itlingo_smoke'" \
+    2>/dev/null || true)"
+  if [ -n "$checks" ]; then
+    echo "SMOKE FAIL: database itlingo_smoke has CHECK constraints: $(echo $checks)"
+    exit 1
+  fi
+fi
+
 seed_line="$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -o "Content seeder:.*" | head -1 || true)"
 echo "SMOKE OK: started on port $port with database itlingo_smoke; /api/topics answered"
 [ -n "$seed_line" ] && echo "$seed_line"

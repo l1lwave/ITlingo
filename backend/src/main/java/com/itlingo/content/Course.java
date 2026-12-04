@@ -1,9 +1,8 @@
 package com.itlingo.content;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -27,7 +26,9 @@ public class Course {
     @Column(name = "title_ru", length = 150)
     private String titleRu;
 
-    @Enumerated(EnumType.STRING)
+    // Plain VARCHAR through a converter, not @Enumerated, which gives a native MySQL ENUM that ddl-auto update
+    // never alters (see EnumNameConverter, F5).
+    @Convert(converter = CourseKindConverter.class)
     @Column(nullable = false, length = 20)
     private CourseKind kind;
 
