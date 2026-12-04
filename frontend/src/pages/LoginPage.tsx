@@ -140,7 +140,7 @@ export default function LoginPage({ onLogin }: Props) {
           </div>
 
           <p className="login-legal">
-            <a href="#">{t('login.privacyPolicy')}</a> · <a href="#">{t('login.termsOfUse')}</a>
+            <a href="/privacy">{t('login.privacyPolicy')}</a> · <a href="/terms">{t('login.termsOfUse')}</a>
           </p>
         </section>
       </div>

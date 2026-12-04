@@ -8,6 +8,10 @@ import type { EnPlural, PluralForms, RuPlural } from './plural';
 const en = {
   'language.switchLabel': 'Interface language',
 
+  'legal.back': 'Back to sign in',
+  'legal.privacyTitle': 'Privacy Policy',
+  'legal.termsTitle': 'Terms of Use',
+
   'login.continueApple': 'Continue with Apple',
   'login.continueGoogle': 'Continue with Google',
   'login.continueEmail': 'Continue with email',

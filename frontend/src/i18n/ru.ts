@@ -6,6 +6,10 @@ import type { RussianMessages } from './en';
 const ru: RussianMessages = {
   'language.switchLabel': 'Язык интерфейса',
 
+  'legal.back': 'Назад ко входу',
+  'legal.privacyTitle': 'Политика конфиденциальности',
+  'legal.termsTitle': 'Условия использования',
+
   'login.continueApple': 'Продолжить с Apple',
   'login.continueGoogle': 'Продолжить с Google',
   'login.continueEmail': 'Продолжить с почтой',
