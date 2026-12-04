@@ -30,8 +30,9 @@ public class ProgressController {
 
     // The principal name is the user id set by UserDetailsServiceImpl after JWT verification.
     // lang (optional, lenient) only selects the language of the explanation.
-    // The body has either selectedIndex (CHOICE, LISTEN) or text (TRANSLATE); whether it fits the question's
-    // type is checked by the service (400 otherwise).
+    // The body has exactly one of selectedIndex (CHOICE, LISTEN), text (TRANSLATE, WORD_BANK, TRANSCRIBE) or
+    // pairs (MATCH); whether it fits the question's type, and the pair indexes, are checked by the service
+    // (400 otherwise).
     @PostMapping("/answers")
     public ProgressService.AnswerResult answer(Authentication authentication,
                                                @Valid @RequestBody AnswerRequest request,
@@ -39,6 +40,13 @@ public class ProgressController {
         if (request.text() != null) {
             return progressService.submitTextAnswer(authentication.getName(), request.questionId(),
                     request.text(), Lang.parse(lang));
+        }
+        if (request.pairs() != null) {
+            List<ContentService.IndexPair> pairs = request.pairs().stream()
+                    .map(p -> new ContentService.IndexPair(p.get(0), p.get(1)))
+                    .toList();
+            return progressService.submitPairAnswer(authentication.getName(), request.questionId(), pairs,
+                    Lang.parse(lang));
         }
         return progressService.submitAnswer(authentication.getName(), request.questionId(), request.selectedIndex(),
                 Lang.parse(lang));
@@ -64,16 +72,21 @@ public class ProgressController {
         return progressService.mistakes(authentication.getName(), Lang.parse(lang), courseSlug);
     }
 
-    // Integer (not int) so a missing selectedIndex is not silently 0. Exactly one of selectedIndex and text
-    // must be present; a present text must not be blank. Violations are a 400 via GlobalExceptionHandler.
+    // Integer (not int) so a missing selectedIndex is not silently 0. Exactly one of selectedIndex, text and
+    // pairs must be present; a present text must not be blank. pairs is a list of [leftIndex, rightIndex]
+    // arrays (1 to Question.MAX_PAIRS, each exactly two non-negative integers); range and duplicates are
+    // checked by the service. Violations are a 400 via GlobalExceptionHandler.
     public record AnswerRequest(@NotNull Long questionId,
                                 @Min(0) Integer selectedIndex,
-                                @Size(max = Question.MAX_ANSWER_LENGTH) String text) {
+                                @Size(max = Question.MAX_ANSWER_LENGTH) String text,
+                                @Size(min = 1, max = Question.MAX_PAIRS)
+                                List<@NotNull @Size(min = 2, max = 2) List<@NotNull @Min(0) Integer>> pairs) {
 
         @JsonIgnore
-        @AssertTrue(message = "exactly one of selectedIndex and text is required")
+        @AssertTrue(message = "exactly one of selectedIndex, text and pairs is required")
         public boolean isOneAnswerGiven() {
-            return (selectedIndex == null) != (text == null);
+            int given = (selectedIndex != null ? 1 : 0) + (text != null ? 1 : 0) + (pairs != null ? 1 : 0);
+            return given == 1;
         }
 
         @JsonIgnore

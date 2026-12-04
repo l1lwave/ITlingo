@@ -18,8 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Brings any database (empty or not) up to date with the starter content on startup (ADR 0005, point 4).
  * It is an idempotent upsert:
  * <ul>
- *   <li>missing courses (by slug), topics (by slug) and questions (by topic slug + exact English prompt)
- *       are inserted, topics with their course, questions with their exercise type and its fields
+ *   <li>missing courses (by slug), topics (by slug) and questions (by topic slug + exact English prompt,
+ *       plus the audio text for TRANSCRIBE and the pairs for MATCH; see {@link #isSameQuestion}) are inserted, topics with their course, questions with their exercise type and its fields
  *       (ADR 0007), which are never changed afterwards;</li>
  *   <li>existing starter topics without a course are linked to their starter course (an existing link
  *       is never changed);</li>
@@ -151,7 +151,7 @@ public class ContentSeeder implements CommandLineRunner {
 
             for (StarterQuestion sq : st.questions()) {
                 List<Question> matches = existing.stream()
-                        .filter(q -> q.getPrompt().equals(sq.prompt()))
+                        .filter(q -> isSameQuestion(q, sq))
                         .toList();
                 if (matches.isEmpty()) {
                     questions.save(newQuestion(topic, sq));
@@ -195,8 +195,29 @@ public class ContentSeeder implements CommandLineRunner {
     }
 
     /**
-     * The type and its fields (direction, audio text, accepted answers; ADR 0007) are set only here, on
-     * insert: existing questions are never rewritten.
+     * Identity of a starter question within its topic: the exact English prompt; for TRANSCRIBE (which share
+     * one fixed prompt) also the audio text, and for MATCH also the pairs. An existing question of another
+     * type with the same prompt has no audio text or pairs (the getters return null or empty), so it never
+     * hides a new TRANSCRIBE or MATCH entry.
+     */
+    static boolean isSameQuestion(Question question, StarterQuestion sq) {
+        if (!question.getPrompt().equals(sq.prompt())) {
+            return false;
+        }
+        return switch (sq.type()) {
+            case TRANSCRIBE -> sq.audioText().equals(question.getAudioText());
+            case MATCH -> pairsOf(sq).equals(question.getPairs());
+            default -> true;
+        };
+    }
+
+    private static List<QuestionPair> pairsOf(StarterQuestion sq) {
+        return sq.pairs().stream().map(p -> new QuestionPair(p.left(), p.right())).toList();
+    }
+
+    /**
+     * The type and its fields (direction, audio text, accepted answers, bank words, pairs; ADR 0007 and
+     * ADR 0008) are set only here, on insert: existing questions are never rewritten.
      */
     static Question newQuestion(Topic topic, StarterQuestion sq) {
         List<QuestionOption> options = sq.options().stream()
@@ -209,6 +230,12 @@ public class ContentSeeder implements CommandLineRunner {
                     sq.explanation(), sq.explanationRu(), options);
             case TRANSLATE -> Question.translate(topic, sq.prompt(), sq.promptRu(), sq.direction(),
                     sq.explanation(), sq.explanationRu(), sq.acceptedAnswers());
+            case WORD_BANK -> Question.wordBank(topic, sq.prompt(), sq.direction(), sq.explanation(),
+                    sq.explanationRu(), sq.acceptedAnswers(), sq.decoys());
+            case TRANSCRIBE -> Question.transcribe(topic, sq.prompt(), sq.promptRu(), sq.audioText(),
+                    sq.explanation(), sq.explanationRu(), sq.acceptedAnswers());
+            case MATCH -> Question.match(topic, sq.prompt(), sq.promptRu(), sq.explanation(), sq.explanationRu(),
+                    pairsOf(sq));
         };
     }
 

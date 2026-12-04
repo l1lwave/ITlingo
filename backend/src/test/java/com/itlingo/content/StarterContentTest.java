@@ -35,8 +35,8 @@ class StarterContentTest {
     @Test
     void shouldHaveRussianPromptAndExplanationForEveryStarterQuestion() {
         allQuestions().forEach(q -> {
-            // A TRANSLATE prompt is the source sentence, shown as is in both languages (ADR 0007).
-            if (q.type() != QuestionType.TRANSLATE) {
+            // A TRANSLATE or WORD_BANK prompt is the source sentence, shown as is in both languages.
+            if (q.type() != QuestionType.TRANSLATE && q.type() != QuestionType.WORD_BANK) {
                 assertThat(q.promptRu()).as("promptRu of %s", q.prompt()).isNotBlank();
             }
             assertThat(q.explanationRu()).as("explanationRu of %s", q.prompt()).isNotBlank();
@@ -45,7 +45,7 @@ class StarterContentTest {
 
     @Test
     void shouldHaveCorrectIndexInsideOptionsForEveryStarterQuestion() {
-        allQuestions().filter(q -> q.type() != QuestionType.TRANSLATE).forEach(q -> assertThat(q.correctIndex())
+        allQuestions().filter(q -> q.type().isOptionAnswer()).forEach(q -> assertThat(q.correctIndex())
                 .as("correctIndex of %s", q.prompt())
                 .isBetween(0, q.options().size() - 1));
     }
@@ -135,6 +135,21 @@ class StarterContentTest {
                     assertThat(q.audioText()).isNull();
                     assertThat(q.acceptedAnswers()).isEmpty();
                 }
+                case WORD_BANK -> {
+                    assertThat(q.direction()).as("direction of %s", q.prompt()).isNotNull();
+                    assertThat(q.decoys()).as("decoys of %s", q.prompt()).hasSizeBetween(1, 2);
+                    assertThat(q.options()).isEmpty();
+                }
+                case TRANSCRIBE -> {
+                    assertThat(q.audioText()).as("audioText of %s", q.prompt()).isNotBlank();
+                    assertThat(q.acceptedAnswers()).first().isEqualTo(q.audioText());
+                    assertThat(q.options()).isEmpty();
+                }
+                case MATCH -> {
+                    assertThat(q.pairs()).as("pairs of %s", q.prompt()).hasSizeBetween(2, 10);
+                    assertThat(q.options()).isEmpty();
+                    assertThat(q.acceptedAnswers()).isEmpty();
+                }
             }
         });
     }
@@ -152,5 +167,30 @@ class StarterContentTest {
         assertThat(translate.acceptedAnswers()).containsExactly("Hello.", "Hi.");
         assertThat(listen.type()).isEqualTo(QuestionType.LISTEN);
         assertThat(listen.audioText()).isEqualTo("Passage.");
+    }
+
+    @Test
+    void shouldBuildWordBankTranscribeAndMatchEntriesWithTheFactories() {
+        StarterQuestion wordBank = StarterQuestion.wordBank(TranslationDirection.RU_EN, "Я исправил баг.", "E.",
+                "Е.", List.of("fix"), "I fixed the bug.", "I fixed a bug.");
+        StarterQuestion transcribe = StarterQuestion.transcribe("The build is green.", "E.", "Е.",
+                "The build's green.");
+        StarterQuestion match = StarterQuestion.match("Match the pairs", "Сопоставьте пары", "E.", "Е.",
+                new StarterContent.StarterPair("deploy", "развернуть"),
+                new StarterContent.StarterPair("merge", "слить"));
+        Topic topic = new Topic("t", "T", "T");
+
+        assertThat(wordBank.type()).isEqualTo(QuestionType.WORD_BANK);
+        assertThat(wordBank.promptRu()).isNull();
+        assertThat(wordBank.decoys()).containsExactly("fix");
+        assertThat(ContentSeeder.newQuestion(topic, wordBank).getBankWords()).hasSize(5);
+        assertThat(transcribe.type()).isEqualTo(QuestionType.TRANSCRIBE);
+        assertThat(transcribe.prompt()).isEqualTo(StarterQuestion.TRANSCRIBE_PROMPT);
+        assertThat(transcribe.promptRu()).isEqualTo(StarterQuestion.TRANSCRIBE_PROMPT_RU);
+        assertThat(transcribe.acceptedAnswers()).containsExactly("The build is green.", "The build's green.");
+        assertThat(ContentSeeder.newQuestion(topic, transcribe).getAudioText()).isEqualTo("The build is green.");
+        assertThat(match.type()).isEqualTo(QuestionType.MATCH);
+        assertThat(ContentSeeder.newQuestion(topic, match).getPairs())
+                .containsExactly(new QuestionPair("deploy", "развернуть"), new QuestionPair("merge", "слить"));
     }
 }

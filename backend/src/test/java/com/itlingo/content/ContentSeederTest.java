@@ -605,4 +605,63 @@ class ContentSeederTest {
         assertThat(existing.getAcceptedAnswers()).isEmpty();
         assertThat(existing.getCorrectIndex()).isZero();
     }
+
+    // --- exercise types (ADR 0008) ---
+
+    private static final StarterQuestion WORD_BANK_QUESTION = StarterQuestion.wordBank(TranslationDirection.RU_EN,
+            "Я исправил баг.", "Past simple.", "Прошедшее время.", List.of("fix", "bugs"), "I fixed the bug.");
+
+    private static final StarterQuestion TRANSCRIBE_GREEN = StarterQuestion.transcribe("The build is green.",
+            "Green.", "Зелёный.");
+
+    private static final StarterQuestion TRANSCRIBE_RED = StarterQuestion.transcribe("The build is red.",
+            "Red.", "Красный.");
+
+    private static final StarterQuestion MATCH_QUESTION = StarterQuestion.match("Match the pairs",
+            "Сопоставьте пары", "Verbs.", "Глаголы.",
+            new StarterContent.StarterPair("deploy", "развернуть"), new StarterContent.StarterPair("merge", "слить"));
+
+    @Test
+    void shouldInsertWordBankTranscribeAndMatchQuestionsOnceWithTheirFields() {
+        FakeDb db = new FakeDb();
+        List<StarterTopic> starter = List.of(new StarterTopic("english-it", "english", "English", "Английский",
+                "Words", "Слова", List.of(WORD_BANK_QUESTION, TRANSCRIBE_GREEN, TRANSCRIBE_RED, MATCH_QUESTION)));
+        ContentSeeder seeder = new ContentSeeder(courses, topics, questions, flashcards, CUSTOM_COURSES, starter,
+                List.of());
+
+        Result result = seeder.upsert();
+
+        // Both TRANSCRIBE entries share the fixed prompt; the audio text tells them apart.
+        assertThat(result.questionsInserted()).isEqualTo(4);
+        List<Question> saved = db.questionsByTopic.get("english");
+        assertThat(saved).extracting(Question::getType).containsExactly(QuestionType.WORD_BANK,
+                QuestionType.TRANSCRIBE, QuestionType.TRANSCRIBE, QuestionType.MATCH);
+        assertThat(saved.get(0).getBankWords()).extracting(BankWord::getWord)
+                .containsExactly("I", "fixed", "the", "bug", "fix", "bugs");
+        assertThat(saved.get(0).getAcceptedAnswers()).containsExactly("I fixed the bug.");
+        assertThat(saved.get(1).getAudioText()).isEqualTo("The build is green.");
+        assertThat(saved.get(2).getAudioText()).isEqualTo("The build is red.");
+        assertThat(saved.get(3).getPairs()).hasSize(2);
+
+        Result second = seeder.upsert();
+        assertThat(second.questionsInserted()).isZero();
+        assertThat(second.russianFilled()).isZero();
+        assertThat(db.questionsByTopic.get("english")).hasSize(4);
+    }
+
+    @Test
+    void shouldTreatAnExistingQuestionWithTheSamePromptButOtherAudioOrPairsAsDifferent() {
+        Topic topic = new Topic("english", "English", "Words");
+        Question choice = new Question(topic, StarterQuestion.TRANSCRIBE_PROMPT, 0, "E.", List.of("a"));
+        Question green = ContentSeeder.newQuestion(topic, TRANSCRIBE_GREEN);
+        Question otherPairs = Question.match(topic, "Match the pairs", null, "E.", null,
+                List.of(new QuestionPair("deploy", "развернуть"), new QuestionPair("branch", "ветка")));
+
+        assertThat(ContentSeeder.isSameQuestion(choice, TRANSCRIBE_GREEN)).isFalse();
+        assertThat(ContentSeeder.isSameQuestion(green, TRANSCRIBE_GREEN)).isTrue();
+        assertThat(ContentSeeder.isSameQuestion(green, TRANSCRIBE_RED)).isFalse();
+        assertThat(ContentSeeder.isSameQuestion(otherPairs, MATCH_QUESTION)).isFalse();
+        assertThat(ContentSeeder.isSameQuestion(ContentSeeder.newQuestion(topic, MATCH_QUESTION), MATCH_QUESTION))
+                .isTrue();
+    }
 }

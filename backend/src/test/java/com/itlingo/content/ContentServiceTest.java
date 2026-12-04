@@ -197,8 +197,10 @@ class ContentServiceTest {
                 .map(RecordComponent::getName)
                 .toList();
 
-        // ADR 0007 adds type, direction and audioText; accepted answers and the correct index stay out.
-        assertThat(components).containsExactly("id", "prompt", "options", "type", "direction", "audioText");
+        // ADR 0007 adds type, direction and audioText, ADR 0008 the shuffled bank and match sides; accepted
+        // answers, decoy flags, pairing and the correct index stay out.
+        assertThat(components).containsExactly("id", "prompt", "options", "type", "direction", "audioText",
+                "bank", "left", "right");
     }
 
     @Test
@@ -406,7 +408,8 @@ class ContentServiceTest {
     @Test
     void shouldNotExposeCorrectIndexOrExplanationInTopicQuestionView() {
         assertThat(Arrays.stream(TopicQuestionView.class.getRecordComponents()).map(RecordComponent::getName))
-                .containsExactly("id", "prompt", "options", "topicSlug", "type", "direction", "audioText");
+                .containsExactly("id", "prompt", "options", "topicSlug", "type", "direction", "audioText",
+                        "bank", "left", "right");
     }
 
     // --- flashcards (ADR 0006) ---

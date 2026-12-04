@@ -18,7 +18,10 @@ import java.util.ArrayList;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 @Entity
 @Table(name = "questions")
@@ -63,17 +66,18 @@ public class Question {
     @Column(name = "type", length = 16)
     private QuestionType type;
 
-    /** TRANSLATE only. */
+    /** TRANSLATE and WORD_BANK only. */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "direction", length = 8)
     private TranslationDirection direction;
 
-    /** LISTEN only: the English passage the client reads aloud. */
+    /** LISTEN and TRANSCRIBE only: the English passage the client reads aloud. */
     @Column(name = "audio_text", columnDefinition = "TEXT")
     private String audioText;
 
-    // TRANSLATE only: accepted translations in a separate table. Lazy because only grading needs them;
+    // TRANSLATE, WORD_BANK and TRANSCRIBE: accepted answers in a separate table. Lazy because only grading
+    // needs them;
     // they must never be sent to clients.
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "question_answers", joinColumns = @JoinColumn(name = "question_id"))
@@ -81,11 +85,42 @@ public class Question {
     @Column(name = "text", nullable = false, length = MAX_ANSWER_LENGTH)
     private List<String> acceptedAnswers = new ArrayList<>();
 
+    // ADR 0008, WORD_BANK only: the tiles in stored order, first the words of the first accepted answer in
+    // sentence order, then the decoys (correct = false). A separate table (not a delimited text column) so
+    // tiles may contain any character and the decoy flag stays a typed column; ddl-auto update creates it.
+    // Lazy: only WORD_BANK views read it, and the getter does not touch it for other types.
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "question_bank_words", joinColumns = @JoinColumn(name = "question_id"))
+    @OrderColumn(name = "position")
+    private List<BankWord> bankWords = new ArrayList<>();
+
+    // ADR 0008, MATCH only: the pairs in stored order. The pairing is the answer and never leaves the server.
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "question_pairs", joinColumns = @JoinColumn(name = "question_id"))
+    @OrderColumn(name = "position")
+    private List<QuestionPair> pairs = new ArrayList<>();
+
     /** Maximum length of an accepted answer and of a learner's text answer. */
     public static final int MAX_ANSWER_LENGTH = 500;
 
-    /** Maximum number of accepted answers of a TRANSLATE question. */
+    /** Maximum number of accepted answers of a TRANSLATE, WORD_BANK or TRANSCRIBE question. */
     static final int MAX_ACCEPTED_ANSWERS = 5;
+
+    /** Number of decoy tiles of a WORD_BANK question (ADR 0008). */
+    static final int MIN_DECOYS = 1;
+    static final int MAX_DECOYS = 2;
+
+    /** Maximum number of correct tiles of a WORD_BANK question. */
+    static final int MAX_BANK_WORDS = 20;
+
+    /** Number of pairs of a MATCH question; an answer request is limited to the same maximum. */
+    static final int MIN_PAIRS = 2;
+    public static final int MAX_PAIRS = 10;
+
+    /** Punctuation at the start or end of a tile, except apostrophes (see {@link #tiles}). */
+    private static final Pattern EDGE_PUNCTUATION = Pattern.compile("^[\\p{P}&&[^'’]]+|[\\p{P}&&[^'’]]+$");
+
+    private static final Pattern SPACES = Pattern.compile("\\s+");
 
     protected Question() {
     }
@@ -138,8 +173,125 @@ public class Question {
         if (direction == null) {
             throw new IllegalArgumentException("A TRANSLATE question needs a direction");
         }
+        validateAcceptedAnswers("TRANSLATE", acceptedAnswers);
+        Question q = new Question(topic, prompt, promptRu, -1, explanation, explanationRu, List.of());
+        q.type = QuestionType.TRANSLATE;
+        q.direction = direction;
+        q.acceptedAnswers = new ArrayList<>(acceptedAnswers);
+        return q;
+    }
+
+    /**
+     * A WORD_BANK question (ADR 0008): {@code prompt} is the source sentence, the learner builds the
+     * translation from tiles. The correct tiles are the words of the first accepted answer ({@link #tiles}),
+     * followed by the decoys. There are no options and the correct index is -1.
+     *
+     * @throws IllegalArgumentException when the direction is missing, the accepted answers are invalid (as for
+     *                                  TRANSLATE), the first answer has more than {@link #MAX_BANK_WORDS}
+     *                                  tiles, or there are not 1 to 2 single-word decoys that differ from
+     *                                  every correct tile
+     */
+    static Question wordBank(Topic topic, String prompt, TranslationDirection direction, String explanation,
+                             String explanationRu, List<String> acceptedAnswers, List<String> decoys) {
+        if (direction == null) {
+            throw new IllegalArgumentException("A WORD_BANK question needs a direction");
+        }
+        validateAcceptedAnswers("WORD_BANK", acceptedAnswers);
+        List<String> correct = tiles(acceptedAnswers.get(0));
+        if (correct.isEmpty() || correct.size() > MAX_BANK_WORDS) {
+            throw new IllegalArgumentException("A WORD_BANK answer needs 1 to " + MAX_BANK_WORDS + " words");
+        }
+        if (decoys.size() < MIN_DECOYS || decoys.size() > MAX_DECOYS) {
+            throw new IllegalArgumentException("A WORD_BANK question needs " + MIN_DECOYS + " to " + MAX_DECOYS
+                    + " decoys");
+        }
+        Set<String> correctNormalized = new HashSet<>();
+        for (String word : correct) {
+            if (word.length() > BankWord.MAX_LENGTH) {
+                throw new IllegalArgumentException("A tile must be at most " + BankWord.MAX_LENGTH + " characters");
+            }
+            correctNormalized.add(AnswerGrader.normalize(word));
+        }
+        for (String decoy : decoys) {
+            if (decoy == null || decoy.isBlank() || decoy.length() > BankWord.MAX_LENGTH
+                    || SPACES.matcher(decoy.strip()).find()) {
+                throw new IllegalArgumentException("A decoy must be one non-blank word of at most "
+                        + BankWord.MAX_LENGTH + " characters");
+            }
+            if (correctNormalized.contains(AnswerGrader.normalize(decoy))) {
+                throw new IllegalArgumentException("A decoy must differ from every correct word: " + decoy);
+            }
+        }
+        Question q = new Question(topic, prompt, null, -1, explanation, explanationRu, List.of());
+        q.type = QuestionType.WORD_BANK;
+        q.direction = direction;
+        q.acceptedAnswers = new ArrayList<>(acceptedAnswers);
+        List<BankWord> bank = new ArrayList<>();
+        correct.forEach(word -> bank.add(new BankWord(word, true)));
+        decoys.forEach(decoy -> bank.add(new BankWord(decoy.strip(), false)));
+        q.bankWords = bank;
+        return q;
+    }
+
+    /**
+     * A TRANSCRIBE question (ADR 0008): the client reads {@code audioText} aloud and the learner types it.
+     * {@code acceptedAnswers} are the transcripts that count as correct (normally {@code audioText} itself
+     * first, then spelling variants). There are no options and the correct index is -1.
+     *
+     * @throws IllegalArgumentException when audioText is blank or the accepted answers are invalid (as for
+     *                                  TRANSLATE)
+     */
+    static Question transcribe(Topic topic, String prompt, String promptRu, String audioText, String explanation,
+                               String explanationRu, List<String> acceptedAnswers) {
+        if (audioText == null || audioText.isBlank()) {
+            throw new IllegalArgumentException("A TRANSCRIBE question needs an audio text");
+        }
+        validateAcceptedAnswers("TRANSCRIBE", acceptedAnswers);
+        Question q = new Question(topic, prompt, promptRu, -1, explanation, explanationRu, List.of());
+        q.type = QuestionType.TRANSCRIBE;
+        q.audioText = audioText;
+        q.acceptedAnswers = new ArrayList<>(acceptedAnswers);
+        return q;
+    }
+
+    /**
+     * A MATCH question (ADR 0008). There are no options and the correct index is -1.
+     *
+     * @throws IllegalArgumentException when there are not {@link #MIN_PAIRS} to {@link #MAX_PAIRS} pairs, a
+     *                                  side is blank or longer than {@link QuestionPair#MAX_LENGTH}, or two
+     *                                  left (or two right) texts are equal, which would make the answer
+     *                                  ambiguous
+     */
+    static Question match(Topic topic, String prompt, String promptRu, String explanation, String explanationRu,
+                          List<QuestionPair> pairs) {
+        if (pairs.size() < MIN_PAIRS || pairs.size() > MAX_PAIRS) {
+            throw new IllegalArgumentException("A MATCH question needs " + MIN_PAIRS + " to " + MAX_PAIRS
+                    + " pairs");
+        }
+        Set<String> lefts = new HashSet<>();
+        Set<String> rights = new HashSet<>();
+        for (QuestionPair pair : pairs) {
+            if (!isValidSide(pair.getLeft()) || !isValidSide(pair.getRight())) {
+                throw new IllegalArgumentException("Pair texts must be non-blank and at most "
+                        + QuestionPair.MAX_LENGTH + " characters");
+            }
+            if (!lefts.add(pair.getLeft()) || !rights.add(pair.getRight())) {
+                throw new IllegalArgumentException("Left texts and right texts of a MATCH question must be unique");
+            }
+        }
+        Question q = new Question(topic, prompt, promptRu, -1, explanation, explanationRu, List.of());
+        q.type = QuestionType.MATCH;
+        q.pairs = new ArrayList<>(pairs);
+        return q;
+    }
+
+    private static boolean isValidSide(String text) {
+        return text != null && !text.isBlank() && text.length() <= QuestionPair.MAX_LENGTH;
+    }
+
+    private static void validateAcceptedAnswers(String typeName, List<String> acceptedAnswers) {
         if (acceptedAnswers.isEmpty() || acceptedAnswers.size() > MAX_ACCEPTED_ANSWERS) {
-            throw new IllegalArgumentException("A TRANSLATE question needs 1 to " + MAX_ACCEPTED_ANSWERS
+            throw new IllegalArgumentException("A " + typeName + " question needs 1 to " + MAX_ACCEPTED_ANSWERS
                     + " accepted answers");
         }
         for (String answer : acceptedAnswers) {
@@ -148,11 +300,22 @@ public class Question {
                         + MAX_ANSWER_LENGTH + " characters");
             }
         }
-        Question q = new Question(topic, prompt, promptRu, -1, explanation, explanationRu, List.of());
-        q.type = QuestionType.TRANSLATE;
-        q.direction = direction;
-        q.acceptedAnswers = new ArrayList<>(acceptedAnswers);
-        return q;
+    }
+
+    /**
+     * Splits a sentence into word tiles: on whitespace, with punctuation removed from the start and end of
+     * each word (apostrophes are kept, so "don't" stays one tile; inner punctuation such as "Node.js" stays).
+     * Empty pieces are dropped. The grader ignores punctuation, so tiles joined with spaces still match.
+     */
+    static List<String> tiles(String sentence) {
+        List<String> result = new ArrayList<>();
+        for (String piece : SPACES.split(sentence.strip())) {
+            String tile = EDGE_PUNCTUATION.matcher(piece).replaceAll("");
+            if (!tile.isEmpty()) {
+                result.add(tile);
+            }
+        }
+        return result;
     }
 
     public Long getId() { return id; }
@@ -166,12 +329,32 @@ public class Question {
     public List<QuestionOption> getOptions() { return Collections.unmodifiableList(options); }
     /** Never null: rows from before ADR 0007 have a null column and are CHOICE questions. */
     public QuestionType getType() { return type == null ? QuestionType.CHOICE : type; }
-    /** Null unless the type is TRANSLATE. */
-    public TranslationDirection getDirection() { return getType() == QuestionType.TRANSLATE ? direction : null; }
-    /** Null unless the type is LISTEN. */
-    public String getAudioText() { return getType() == QuestionType.LISTEN ? audioText : null; }
+    /** Null unless the type is TRANSLATE or WORD_BANK. */
+    public TranslationDirection getDirection() {
+        QuestionType t = getType();
+        return t == QuestionType.TRANSLATE || t == QuestionType.WORD_BANK ? direction : null;
+    }
+    /** Null unless the type is LISTEN or TRANSCRIBE. */
+    public String getAudioText() {
+        QuestionType t = getType();
+        return t == QuestionType.LISTEN || t == QuestionType.TRANSCRIBE ? audioText : null;
+    }
     /** Lazy: use inside a transaction. Contains the correct answers, so it must never be sent to clients. */
     public List<String> getAcceptedAnswers() { return Collections.unmodifiableList(acceptedAnswers); }
+    /**
+     * Lazy: use inside a transaction. Empty (without loading) unless the type is WORD_BANK. Contains the
+     * decoy flags and the sentence order, so it must never be sent to clients as is.
+     */
+    public List<BankWord> getBankWords() {
+        return getType() == QuestionType.WORD_BANK ? Collections.unmodifiableList(bankWords) : List.of();
+    }
+    /**
+     * Lazy: use inside a transaction. Empty (without loading) unless the type is MATCH. Contains the pairing,
+     * so it must never be sent to clients as is.
+     */
+    public List<QuestionPair> getPairs() {
+        return getType() == QuestionType.MATCH ? Collections.unmodifiableList(pairs) : List.of();
+    }
 
     public String prompt(Lang lang) {
         return lang.pick(prompt, promptRu);
