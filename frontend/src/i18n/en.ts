@@ -24,6 +24,8 @@ const en = {
   'login.toLogin': 'Already have an account? Sign in',
   'login.registerTitle': "Hi, I'm Byte!",
   'login.registerLine': 'Create an account and start your first lesson.',
+  'login.heroLanding': 'Sign in to keep learning',
+  'login.heroSignIn': 'Welcome back!',
   'login.passwordHint': 'At least 6 characters',
   'login.privacyPolicy': 'Privacy Policy',
   'login.termsOfUse': 'Terms of Use',

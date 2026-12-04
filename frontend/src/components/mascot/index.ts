@@ -6,6 +6,7 @@
 //   <FlameIcon size={20} />  (colour via CSS `color`; pass `label` only if the icon has meaning)
 export { default as Byte, type ByteMood } from './Byte';
 export { default as Flame } from './Flame';
+export { default as ByteFace } from './ByteFace';
 export {
   BoltIcon,
   CheckIcon,
