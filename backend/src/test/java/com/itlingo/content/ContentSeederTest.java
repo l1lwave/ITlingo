@@ -138,9 +138,28 @@ class ContentSeederTest {
         }
     }
 
+    /**
+     * An existing row for a starter item with its real type and type fields (direction, audio text,
+     * accepted answers, bank words, pairs), but with every Russian field still null, as in a database
+     * from before T8. The type fields matter: the seeder matches TRANSCRIBE by audio text and MATCH by
+     * pairs, so a plain CHOICE row would not count as the same question.
+     */
     private static Question starterQuestionWithoutRussian(Topic topic, StarterQuestion sq) {
-        return new Question(topic, sq.prompt(), null, sq.correctIndex(), sq.explanation(), null,
-                sq.options().stream().map(o -> new QuestionOption(o.text(), null)).toList());
+        List<QuestionOption> options = sq.options().stream().map(o -> new QuestionOption(o.text(), null)).toList();
+        return switch (sq.type()) {
+            case CHOICE -> new Question(topic, sq.prompt(), null, sq.correctIndex(), sq.explanation(), null,
+                    options);
+            case LISTEN -> Question.listen(topic, sq.prompt(), null, sq.audioText(), sq.correctIndex(),
+                    sq.explanation(), null, options);
+            case TRANSLATE -> Question.translate(topic, sq.prompt(), null, sq.direction(), sq.explanation(), null,
+                    sq.acceptedAnswers());
+            case WORD_BANK -> Question.wordBank(topic, sq.prompt(), sq.direction(), sq.explanation(), null,
+                    sq.acceptedAnswers(), sq.decoys());
+            case TRANSCRIBE -> Question.transcribe(topic, sq.prompt(), null, sq.audioText(), sq.explanation(), null,
+                    sq.acceptedAnswers());
+            case MATCH -> Question.match(topic, sq.prompt(), null, sq.explanation(), null,
+                    sq.pairs().stream().map(p -> new QuestionPair(p.left(), p.right())).toList());
+        };
     }
 
     private static Question keywordQuestionWithRussian(Topic topic) {
