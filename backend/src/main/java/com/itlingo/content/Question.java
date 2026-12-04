@@ -2,10 +2,9 @@ package com.itlingo.content;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,8 +14,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import java.util.ArrayList;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -58,17 +55,15 @@ public class Question {
     private List<QuestionOption> options = new ArrayList<>();
 
     // ADR 0007. All three columns are nullable so rows created before them stay valid with ddl-auto update;
-    // a null type means CHOICE (see getType()). The enums are stored as plain VARCHAR: by default Hibernate 6
-    // creates a native MySQL ENUM column, which ddl-auto update never alters, so adding a type later would
-    // make inserts fail.
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
+    // a null type means CHOICE (see getType()). The enums are stored as plain VARCHAR through a converter, not
+    // @Enumerated: Hibernate 6 gives an @Enumerated column a native ENUM type or a CHECK (col in (...)) on
+    // MySQL, which ddl-auto update never alters, so adding a type later would make inserts fail (F5).
+    @Convert(converter = QuestionTypeConverter.class)
     @Column(name = "type", length = 16)
     private QuestionType type;
 
     /** TRANSLATE and WORD_BANK only. */
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Convert(converter = TranslationDirectionConverter.class)
     @Column(name = "direction", length = 8)
     private TranslationDirection direction;
 
