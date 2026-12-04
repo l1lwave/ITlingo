@@ -14,6 +14,8 @@ import java.util.List;
  * <p>Exercise types (ADR 0007): a plain {@code new StarterQuestion(...)} is a CHOICE question. A translation
  * exercise is one {@link StarterQuestion#translate} entry, a listening exercise one
  * {@link StarterQuestion#listen} entry (questions about the same passage each repeat its audio text).
+ * ADR 0008 adds {@link StarterQuestion#wordBank}, {@link StarterQuestion#transcribe} and
+ * {@link StarterQuestion#match}.
  */
 final class StarterContent {
 
@@ -30,18 +32,24 @@ final class StarterContent {
     }
 
     /**
-     * {@code direction} and {@code acceptedAnswers} are used only by TRANSLATE, {@code audioText} only by
-     * LISTEN. Use the six-argument constructor for CHOICE and the factories for the other types.
+     * {@code direction} is used only by TRANSLATE and WORD_BANK, {@code acceptedAnswers} by TRANSLATE,
+     * WORD_BANK and TRANSCRIBE, {@code audioText} by LISTEN and TRANSCRIBE, {@code decoys} by WORD_BANK and
+     * {@code pairs} by MATCH. Use the six-argument constructor for CHOICE and the factories for the other types.
      */
     record StarterQuestion(String prompt, String promptRu, int correctIndex, String explanation,
                            String explanationRu, List<StarterOption> options, QuestionType type,
-                           TranslationDirection direction, String audioText, List<String> acceptedAnswers) {
+                           TranslationDirection direction, String audioText, List<String> acceptedAnswers,
+                           List<String> decoys, List<StarterPair> pairs) {
+
+        /** Prompt of every TRANSCRIBE question; the seeder tells them apart by their audio text. */
+        static final String TRANSCRIBE_PROMPT = "Type what you hear";
+        static final String TRANSCRIBE_PROMPT_RU = "Напишите, что услышали";
 
         /** A CHOICE question. */
         StarterQuestion(String prompt, String promptRu, int correctIndex, String explanation,
                         String explanationRu, List<StarterOption> options) {
             this(prompt, promptRu, correctIndex, explanation, explanationRu, options, QuestionType.CHOICE,
-                    null, null, List.of());
+                    null, null, List.of(), List.of(), List.of());
         }
 
         /**
@@ -52,14 +60,52 @@ final class StarterContent {
         static StarterQuestion translate(TranslationDirection direction, String source, String explanation,
                                          String explanationRu, String... acceptedAnswers) {
             return new StarterQuestion(source, null, -1, explanation, explanationRu, List.of(),
-                    QuestionType.TRANSLATE, direction, null, List.of(acceptedAnswers));
+                    QuestionType.TRANSLATE, direction, null, List.of(acceptedAnswers), List.of(), List.of());
         }
 
         /** A LISTEN question: a choice question about the English passage {@code audioText}. */
         static StarterQuestion listen(String audioText, String prompt, String promptRu, int correctIndex,
                                       String explanation, String explanationRu, List<StarterOption> options) {
             return new StarterQuestion(prompt, promptRu, correctIndex, explanation, explanationRu, options,
-                    QuestionType.LISTEN, null, audioText, List.of());
+                    QuestionType.LISTEN, null, audioText, List.of(), List.of(), List.of());
+        }
+
+        /**
+         * A WORD_BANK question (ADR 0008). {@code source} is the sentence to translate, shown in both UI
+         * languages. The correct tiles are the words of the first accepted answer (punctuation at word edges
+         * is dropped); {@code decoys} are 1 or 2 extra single words that are not in that answer. 1 to 5
+         * accepted answers.
+         */
+        static StarterQuestion wordBank(TranslationDirection direction, String source, String explanation,
+                                        String explanationRu, List<String> decoys, String... acceptedAnswers) {
+            return new StarterQuestion(source, null, -1, explanation, explanationRu, List.of(),
+                    QuestionType.WORD_BANK, direction, null, List.of(acceptedAnswers), List.copyOf(decoys),
+                    List.of());
+        }
+
+        /**
+         * A TRANSCRIBE question (ADR 0008): the client reads {@code audioText} aloud and the learner types it.
+         * The accepted answers are {@code audioText} itself and then {@code variants} (other spellings that
+         * also count, at most 4). The prompt is the fixed {@link #TRANSCRIBE_PROMPT}.
+         */
+        static StarterQuestion transcribe(String audioText, String explanation, String explanationRu,
+                                          String... variants) {
+            List<String> accepted = new java.util.ArrayList<>();
+            accepted.add(audioText);
+            accepted.addAll(List.of(variants));
+            return new StarterQuestion(TRANSCRIBE_PROMPT, TRANSCRIBE_PROMPT_RU, -1, explanation, explanationRu,
+                    List.of(), QuestionType.TRANSCRIBE, null, audioText, List.copyOf(accepted), List.of(),
+                    List.of());
+        }
+
+        /**
+         * A MATCH question (ADR 0008): 2 to 10 pairs, left and right texts each unique. For audio pairs the
+         * client reads the left item aloud; nothing else is needed here.
+         */
+        static StarterQuestion match(String prompt, String promptRu, String explanation, String explanationRu,
+                                     StarterPair... pairs) {
+            return new StarterQuestion(prompt, promptRu, -1, explanation, explanationRu, List.of(),
+                    QuestionType.MATCH, null, null, List.of(), List.of(), List.of(pairs));
         }
 
         List<String> optionTextsRu() {
@@ -69,6 +115,10 @@ final class StarterContent {
 
     /** {@code textRu} is null when the option is a technical term that is the same in both languages. */
     record StarterOption(String text, String textRu) {
+    }
+
+    /** One pair of a MATCH question, for example a term and its meaning. */
+    record StarterPair(String left, String right) {
     }
 
     private StarterContent() {

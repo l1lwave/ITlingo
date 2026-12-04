@@ -115,8 +115,12 @@ public class ContentService {
         return ids.stream()
                 .map(byId::get)
                 .filter(q -> q != null)
-                .map(q -> new TopicQuestionView(q.getId(), q.prompt(lang), q.optionTexts(lang),
-                        q.getTopic().getSlug(), q.getType(), q.getDirection(), q.getAudioText()))
+                .map(q -> {
+                    Shown shown = Shown.of(q);
+                    return new TopicQuestionView(q.getId(), q.prompt(lang), q.optionTexts(lang),
+                            q.getTopic().getSlug(), q.getType(), q.getDirection(), q.getAudioText(),
+                            shown.bank(), shown.left(), shown.right());
+                })
                 .toList();
     }
 
@@ -157,8 +161,11 @@ public class ContentService {
             return Optional.empty();
         }
         return Optional.of(questions.findByTopicSlugOrderByIdAsc(slug).stream()
-                .map(q -> new QuestionView(q.getId(), q.prompt(lang), q.optionTexts(lang), q.getType(),
-                        q.getDirection(), q.getAudioText()))
+                .map(q -> {
+                    Shown shown = Shown.of(q);
+                    return new QuestionView(q.getId(), q.prompt(lang), q.optionTexts(lang), q.getType(),
+                            q.getDirection(), q.getAudioText(), shown.bank(), shown.left(), shown.right());
+                })
                 .toList());
     }
 
@@ -179,31 +186,94 @@ public class ContentService {
     }
 
     /**
-     * Answer key for grading. Contains the correct answer, so it must never be sent to clients. For a
-     * TRANSLATE question the correct index is -1 and the option count 0; use {@link #gradeText} instead.
+     * Answer key for grading. Contains the correct answer, so it must never be sent to clients. For the text
+     * types (TRANSLATE, WORD_BANK, TRANSCRIBE) the correct index is -1 and the option count 0; use
+     * {@link #gradeText} instead. For MATCH the correct index is -1 and {@code pairCount} is the number of
+     * pairs; use {@link #gradePairs}.
      */
     @Transactional(readOnly = true)
     public Optional<AnswerKey> findAnswerKey(long questionId, Lang lang) {
         return questions.findById(questionId)
                 .map(q -> new AnswerKey(q.getCorrectIndex(), q.explanation(lang), q.getOptions().size(),
-                        q.getType()));
+                        q.getType(), q.getPairs().size()));
     }
 
     /**
-     * Grades a free-text answer to a TRANSLATE question against its accepted answers (ADR 0007). Grading
-     * lives here so that the progress module never sees the accepted answers list; only the closest one is
-     * returned (as {@code expected}), which is shown to the learner after answering.
+     * Grades a free-text answer to a TRANSLATE, WORD_BANK or TRANSCRIBE question against its accepted answers
+     * (ADR 0007, ADR 0008). A WORD_BANK answer is the chosen tiles joined with spaces; it is not checked
+     * against the bank, because the grader alone decides (a word outside the bank is simply a wrong word).
+     * Grading lives here so that the progress module never sees the accepted answers list; only the closest
+     * one is returned (as {@code expected}), which is shown to the learner after answering.
      *
-     * @return empty when the question does not exist or is not a TRANSLATE question
+     * @return empty when the question does not exist or is not a text type
      */
     @Transactional(readOnly = true)
     public Optional<TextGrade> gradeText(long questionId, String text) {
         return questions.findById(questionId)
-                .filter(q -> q.getType() == QuestionType.TRANSLATE)
+                .filter(q -> q.getType().isTextAnswer())
                 .map(q -> {
                     AnswerGrader.Grade grade = AnswerGrader.grade(text, q.getAcceptedAnswers());
                     return new TextGrade(grade.score(), grade.passed(), grade.expected(), grade.articleOnly());
                 });
+    }
+
+    /**
+     * Grades a MATCH answer (ADR 0008). The indexes refer to the shuffled {@code left} and {@code right}
+     * lists of the question view; they are mapped back with the same order, rebuilt from the question's
+     * stored shuffle seed ({@link ExerciseShuffle}). The answer is correct only when it has one pair per stored pair and every
+     * pair is right; {@code score} is the percent of right pairs out of all stored pairs, floored.
+     *
+     * <p>The caller validates the request (see {@code ProgressService#submitPairAnswer}): indexes in range,
+     * no index twice on either side.
+     *
+     * @return empty when the question does not exist or is not a MATCH question
+     * @throws IllegalStateException when an index is out of range (a caller bug, not a client error)
+     */
+    @Transactional(readOnly = true)
+    public Optional<PairGrade> gradePairs(long questionId, List<IndexPair> answer) {
+        return questions.findById(questionId)
+                .filter(q -> q.getType() == QuestionType.MATCH)
+                .map(q -> {
+                    int size = q.getPairs().size();
+                    int[] left = ExerciseShuffle.leftOrder(q.shuffleSeedOrZero(), size);
+                    int[] right = ExerciseShuffle.rightOrder(q.shuffleSeedOrZero(), size);
+                    int rightPairs = 0;
+                    for (IndexPair pair : answer) {
+                        if (pair.left() < 0 || pair.left() >= size || pair.right() < 0 || pair.right() >= size) {
+                            throw new IllegalStateException("Pair index out of range; validate before grading");
+                        }
+                        if (left[pair.left()] == right[pair.right()]) {
+                            rightPairs++;
+                        }
+                    }
+                    int score = size == 0 ? 0 : rightPairs * 100 / size;
+                    boolean passed = size > 0 && answer.size() == size && rightPairs == size;
+                    return new PairGrade(score, passed);
+                });
+    }
+
+    /**
+     * What a view shows of the type-specific lists, already shuffled ({@link ExerciseShuffle}): the bank words
+     * of a WORD_BANK question (texts only, no decoy flags), the left and right items of a MATCH question (no
+     * pairing). Empty lists for every other type.
+     */
+    private record Shown(List<String> bank, List<String> left, List<String> right) {
+
+        static Shown of(Question q) {
+            long seed = q.shuffleSeedOrZero();
+            List<BankWord> bankWords = q.getBankWords();
+            List<String> bank = ExerciseShuffle.apply(ExerciseShuffle.bankOrder(seed, bankWords), bankWords).stream()
+                    .map(BankWord::getWord)
+                    .toList();
+            List<QuestionPair> pairs = q.getPairs();
+            List<String> left = ExerciseShuffle.apply(ExerciseShuffle.leftOrder(seed, pairs.size()), pairs).stream()
+                    .map(QuestionPair::getLeft)
+                    .toList();
+            List<String> right = ExerciseShuffle.apply(ExerciseShuffle.rightOrder(seed, pairs.size()), pairs).stream()
+                    .map(QuestionPair::getRight)
+                    .toList();
+            return new Shown(bank, left, right);
+        }
     }
 
     /** {@code kind} is serialized as "PROGRAMMING" or "LANGUAGE". */
@@ -214,16 +284,26 @@ public class ContentService {
     }
 
     /**
-     * Question as shown to the learner. The correct answer (index or accepted translations) is not
-     * included. {@code options} is empty for TRANSLATE; {@code direction} is set only for TRANSLATE and
-     * {@code audioText} only for LISTEN (ADR 0007).
+     * Question as shown to the learner. The correct answer (index, accepted answers, decoy flags or pairing)
+     * is not included. {@code options} is set only for CHOICE and LISTEN; {@code direction} only for
+     * TRANSLATE and WORD_BANK; {@code audioText} only for LISTEN and TRANSCRIBE (the client needs it to speak
+     * it and must not display it); {@code bank} only for WORD_BANK (correct words and decoys, shuffled);
+     * {@code left} and {@code right} only for MATCH (each shuffled independently). Lists that do not apply
+     * are empty, never null (ADR 0007, ADR 0008).
      */
     public record QuestionView(long id, String prompt, List<String> options, QuestionType type,
-                               TranslationDirection direction, String audioText) {
+                               TranslationDirection direction, String audioText, List<String> bank,
+                               List<String> left, List<String> right) {
 
         /** A CHOICE question. */
         public QuestionView(long id, String prompt, List<String> options) {
             this(id, prompt, options, QuestionType.CHOICE, null, null);
+        }
+
+        /** A CHOICE, TRANSLATE or LISTEN question (no bank, no pairs). */
+        public QuestionView(long id, String prompt, List<String> options, QuestionType type,
+                            TranslationDirection direction, String audioText) {
+            this(id, prompt, options, type, direction, audioText, List.of(), List.of(), List.of());
         }
     }
 
@@ -232,23 +312,45 @@ public class ContentService {
      * {@link QuestionView}. The correct answer is not included.
      */
     public record TopicQuestionView(long id, String prompt, List<String> options, String topicSlug,
-                                    QuestionType type, TranslationDirection direction, String audioText) {
+                                    QuestionType type, TranslationDirection direction, String audioText,
+                                    List<String> bank, List<String> left, List<String> right) {
 
         /** A CHOICE question. */
         public TopicQuestionView(long id, String prompt, List<String> options, String topicSlug) {
             this(id, prompt, options, topicSlug, QuestionType.CHOICE, null, null);
+        }
+
+        /** A CHOICE, TRANSLATE or LISTEN question (no bank, no pairs). */
+        public TopicQuestionView(long id, String prompt, List<String> options, String topicSlug,
+                                 QuestionType type, TranslationDirection direction, String audioText) {
+            this(id, prompt, options, topicSlug, type, direction, audioText, List.of(), List.of(), List.of());
         }
     }
 
     public record FlashcardView(String slug, String term, String meaning, String example) {
     }
 
-    public record AnswerKey(int correctIndex, String explanation, int optionCount, QuestionType type) {
+    /** {@code pairCount} is the number of pairs of a MATCH question and 0 for every other type. */
+    public record AnswerKey(int correctIndex, String explanation, int optionCount, QuestionType type,
+                            int pairCount) {
 
         /** Key of a CHOICE question. */
         public AnswerKey(int correctIndex, String explanation, int optionCount) {
             this(correctIndex, explanation, optionCount, QuestionType.CHOICE);
         }
+
+        /** Key of a question that is not MATCH. */
+        public AnswerKey(int correctIndex, String explanation, int optionCount, QuestionType type) {
+            this(correctIndex, explanation, optionCount, type, 0);
+        }
+    }
+
+    /** One pair of a MATCH answer: indexes into the shown (shuffled) {@code left} and {@code right} lists. */
+    public record IndexPair(int left, int right) {
+    }
+
+    /** Result of grading a MATCH answer: percent of right pairs (floored) and whether every pair is right. */
+    public record PairGrade(int score, boolean passed) {
     }
 
     /**
