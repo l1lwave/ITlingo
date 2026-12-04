@@ -48,3 +48,13 @@ Types are grouped by what they need.
 - Frontend: 3 new exercise components (word bank tiles, typed transcription, pair matching).
 - Content: fill-in-blank and what-you-hear items can be added without code.
 - Speech: the slow button and the audio pairs use the same browser `speechSynthesis` as ADR 0007.
+
+## Accepted exposure
+
+- TRANSCRIBE sends `audioText` to the browser, because speech is produced on the client. The typed text
+  can therefore be read from the network response. LISTEN already has the same exposure. Accepted: the
+  feature is for practice, not for graded exams, and server-side speech synthesis is future work.
+- MATCH returns a percent score for each attempt, so pairs can be recovered with repeated submissions.
+  Accepted: XP is awarded once per question, so the gain is small. Attempt limits are future work.
+- The shuffle order is random per question (`questions.shuffle_seed`, set by the seeder on insert) and is
+  never returned. It is not derivable from the question id or from the views.
