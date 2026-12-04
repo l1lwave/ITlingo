@@ -4,6 +4,8 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import '@fontsource-variable/inter';
 import { loadSession, saveSession, type Session } from './api';
 import LoginPage from './pages/LoginPage';
+import PrivacyPage from './pages/PrivacyPage';
+import TermsPage from './pages/TermsPage';
 import TopicsPage from './pages/TopicsPage';
 import QuizPage from './pages/QuizPage';
 import ProfilePage from './pages/ProfilePage';
@@ -32,6 +34,8 @@ export default function App() {
     return (
       <Routes>
         <Route path="/login" element={<LoginPage onLogin={handleSession} />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
