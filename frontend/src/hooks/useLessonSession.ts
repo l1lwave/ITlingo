@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, type AnswerResult, type Question } from '../api';
+import { api, type AnswerResult, type IndexPair, type Question } from '../api';
 import type { LessonSummary } from '../components/lesson/LessonComplete';
 import { useStats } from '../components/nav';
 import { useI18n } from '../i18n';
@@ -16,9 +16,17 @@ export type LessonSession = {
   index: number;
   selected: number | null;
   setSelected: (index: number) => void;
-  text: string; // typed answer of a TRANSLATE question
+  text: string; // typed answer of a TRANSLATE or TRANSCRIBE question
   setText: (text: string) => void;
-  canCheck: boolean; // an option is picked (CHOICE, LISTEN) or the text is not blank (TRANSLATE)
+  placed: number[]; // WORD_BANK: indexes into current.bank of the placed tiles, in answer order
+  setPlaced: (placed: number[]) => void;
+  pairs: IndexPair[]; // MATCH: [left, right] index pairs in the order they were made
+  setPairs: (pairs: IndexPair[]) => void;
+  // An option is picked (CHOICE, LISTEN), the text is not blank (TRANSLATE, TRANSCRIBE), at least one
+  // tile is placed (WORD_BANK), or every left item is paired (MATCH).
+  canCheck: boolean;
+  // The answer as text for the result panel: the typed text, or the joined tiles of a WORD_BANK question.
+  answerText: string;
   result: AnswerResult | null;
   run: number; // correct answers in a row in this lesson (combo)
   submitting: boolean;
@@ -63,6 +71,8 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [text, setText] = useState('');
+  const [placed, setPlaced] = useState<number[]>([]);
+  const [pairs, setPairs] = useState<IndexPair[]>([]);
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [run, setRun] = useState(0);
@@ -91,8 +101,19 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
 
   const questions = loaded && loaded.key === key ? loaded.items : [];
   const current = questions[index];
-  const translate = current !== undefined && questionType(current) === 'TRANSLATE';
-  const canCheck = translate ? text.trim() !== '' : selected !== null;
+  const type = current !== undefined ? questionType(current) : 'CHOICE';
+  const bank = current?.bank ?? [];
+  const leftCount = current?.left?.length ?? 0;
+  // Tiles joined with single spaces, as the backend expects (ADR 0008); out-of-range indexes are dropped.
+  const bankText = placed.filter((i) => i >= 0 && i < bank.length).map((i) => bank[i]).join(' ');
+  const canCheck =
+    type === 'TRANSLATE' || type === 'TRANSCRIBE'
+      ? text.trim() !== ''
+      : type === 'WORD_BANK'
+        ? bankText.trim() !== ''
+        : type === 'MATCH'
+          ? leftCount > 0 && pairs.length === leftCount
+          : selected !== null;
 
   // False after unmount or after the source changed: late responses must not touch the screen.
   const isCurrent = (generation: number) => mountedRef.current && generation === lessonRef.current;
@@ -155,6 +176,8 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
           setIndex(0);
           setSelected(null);
           setText('');
+          setPlaced([]);
+          setPairs([]);
           setDone(false);
         }
       })
@@ -199,6 +222,8 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
         setIndex(0);
         setSelected(null);
         setText('');
+        setPlaced([]);
+        setPairs([]);
         setDone(false);
       })
       .catch((e: Error) => {
@@ -220,10 +245,16 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      // canCheck guarantees a non-blank text (TRANSLATE) or a picked option (CHOICE, LISTEN).
-      const answer = translate || selected === null
-        ? await api.answerText(token, current.id, text.trim(), lang)
-        : await api.answer(token, current.id, selected, lang);
+      // canCheck guarantees a non-blank text (TRANSLATE, TRANSCRIBE), placed tiles (WORD_BANK), a pair
+      // for every left item (MATCH) or a picked option (CHOICE, LISTEN).
+      const answer =
+        type === 'MATCH'
+          ? await api.answerPairs(token, current.id, pairs, lang)
+          : type === 'WORD_BANK'
+            ? await api.answerText(token, current.id, bankText, lang)
+            : type === 'TRANSLATE' || type === 'TRANSCRIBE' || selected === null
+              ? await api.answerText(token, current.id, text.trim(), lang)
+              : await api.answer(token, current.id, selected, lang);
       if (!isCurrent(generation)) return;
       // Only the first check of a question counts for the combo and for accuracy; a re-check
       // after a language switch changes neither.
@@ -253,6 +284,8 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
     setResult(null);
     setSelected(null);
     setText('');
+    setPlaced([]);
+    setPairs([]);
     if (index + 1 < questions.length) {
       setIndex(index + 1);
       return;
@@ -280,7 +313,8 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
   const closeStreak = () => navigate(exitTo);
 
   return {
-    questions, current, index, selected, setSelected, text, setText, canCheck, result, run, submitting, error,
+    questions, current, index, selected, setSelected, text, setText, placed, setPlaced, pairs, setPairs, canCheck,
+    answerText: type === 'WORD_BANK' ? bankText : text.trim(), result, run, submitting, error,
     loading: !questions.length,
     empty: kind === 'mistakes' && loaded !== null && loaded.key === key && loaded.items.length === 0,
     topicTitle, summary: done ? summary : null, streakShown,

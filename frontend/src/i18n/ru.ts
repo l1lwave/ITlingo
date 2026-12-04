@@ -120,6 +120,14 @@ const ru: RussianMessages = {
   'exercise.expected': 'Правильный ответ',
   'exercise.score': 'Совпадение: {score}%',
   'exercise.articleHint': 'Проверьте артикли: a / an / the',
+  'exercise.wordBankHint': 'Нажимайте на слова, чтобы составить ответ',
+  'exercise.typeWhatYouHear': 'Напишите, что услышали',
+  'exercise.playSlow': 'Медленно',
+  'exercise.noSpeech': 'Озвучка недоступна в этом браузере',
+  'exercise.matchHint': 'Нажмите элемент слева, затем его пару справа',
+  'exercise.matchPercent': 'Верных пар: {score}%',
+  'exercise.pairNumber': 'пара {n}',
+  'exercise.clearAll': 'Очистить',
 };
 
 export default ru;

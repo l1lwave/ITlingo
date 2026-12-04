@@ -3,7 +3,10 @@ import { questionType } from '../../hooks/lessonHelpers';
 import type { LessonSession } from '../../hooks/useLessonSession';
 import { useI18n } from '../../i18n';
 import ListenExercise from '../exercise/ListenExercise';
+import MatchExercise from '../exercise/MatchExercise';
+import TranscribeExercise from '../exercise/TranscribeExercise';
 import TranslateExercise from '../exercise/TranslateExercise';
+import WordBankExercise from '../exercise/WordBankExercise';
 import { Byte, FlameIcon, XIcon } from '../mascot';
 import LessonComplete from './LessonComplete';
 import QuizOptions from './QuizOptions';
@@ -27,8 +30,8 @@ type Props = {
 export default function LessonView({ lesson, closeTo, plainText, completeTitle, completeSubtitle }: Props) {
   const { t } = useI18n();
   const {
-    questions, current, index, selected, setSelected, text, setText, canCheck, result, run, submitting, error,
-    loading, topicTitle, summary, streakShown, panelButton, check, next, finish, closeStreak,
+    questions, current, index, selected, setSelected, text, setText, placed, setPlaced, pairs, setPairs, canCheck,
+    answerText, result, run, submitting, error, loading, topicTitle, summary, streakShown, panelButton, check, next, finish, closeStreak,
   } = lesson;
 
   if (error) return <p className="error">{error}</p>;
@@ -83,6 +86,43 @@ export default function LessonView({ lesson, closeTo, plainText, completeTitle, 
           onChange={setText}
           onSubmit={check}
         />
+      ) : type === 'WORD_BANK' ? (
+        <WordBankExercise
+          key={current.id}
+          prompt={current.prompt}
+          direction={current.direction ?? 'RU_EN'}
+          bank={current.bank ?? []}
+          placed={placed}
+          locked={result !== null || submitting}
+          mood={mood}
+          onChange={setPlaced}
+        />
+      ) : type === 'TRANSCRIBE' ? (
+        // Keyed by question: moving on unmounts the player, which stops the speech.
+        <TranscribeExercise
+          key={current.id}
+          prompt={current.prompt}
+          audioText={current.audioText ?? ''}
+          text={text}
+          readOnly={result !== null || submitting}
+          checked={result !== null}
+          mood={mood}
+          onChange={setText}
+          onSubmit={check}
+        />
+      ) : type === 'MATCH' ? (
+        // Keyed by question: a half-made pick does not carry over to the next question.
+        <MatchExercise
+          key={current.id}
+          prompt={current.prompt}
+          left={current.left ?? []}
+          right={current.right ?? []}
+          pairs={pairs}
+          locked={result !== null || submitting}
+          plainText={plainText}
+          mood={mood}
+          onChange={setPairs}
+        />
       ) : type === 'LISTEN' ? (
         // Keyed by question: moving on unmounts the player, which stops the speech.
         <ListenExercise
@@ -117,7 +157,8 @@ export default function LessonView({ lesson, closeTo, plainText, completeTitle, 
       <QuizResultPanel
         result={result}
         correctText={result ? (current.options[result.correctIndex] ?? '') : ''}
-        answerText={text.trim()}
+        answerText={answerText}
+        pairsAnswer={type === 'MATCH'}
         canCheck={canCheck}
         submitting={submitting}
         onCheck={check}

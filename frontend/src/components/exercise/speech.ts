@@ -1,7 +1,9 @@
-// Text-to-speech for LISTEN exercises (ADR 0007) through the browser's speechSynthesis.
+// Text-to-speech for LISTEN and TRANSCRIBE exercises (ADR 0007, ADR 0008) through the browser's speechSynthesis.
 // Voices differ by device; an English voice is preferred, the utterance is tagged en-US anyway.
 
 const RATE = 0.9;
+// Slow playback of TRANSCRIBE (ADR 0008).
+export const SLOW_RATE = 0.6;
 
 export function speechAvailable(): boolean {
   return (
@@ -25,6 +27,7 @@ export function speak(
   text: string,
   onStart: (utterance: SpeechSynthesisUtterance) => void,
   onDone: (utterance: SpeechSynthesisUtterance) => void,
+  rate: number = RATE,
 ): void {
   const synth = window.speechSynthesis;
   synth.cancel();
@@ -35,7 +38,7 @@ export function speak(
     utterance.voice = voice;
     utterance.lang = voice.lang;
   }
-  utterance.rate = RATE;
+  utterance.rate = rate;
   utterance.onend = () => onDone(utterance);
   utterance.onerror = () => onDone(utterance);
   onStart(utterance);

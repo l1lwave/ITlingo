@@ -122,6 +122,14 @@ const en = {
   'exercise.expected': 'Correct answer',
   'exercise.score': 'Match: {score}%',
   'exercise.articleHint': 'Check your articles: a / an / the',
+  'exercise.wordBankHint': 'Tap the words to build your answer',
+  'exercise.typeWhatYouHear': 'Type what you hear',
+  'exercise.playSlow': 'Slowly',
+  'exercise.noSpeech': 'Audio is not available in this browser',
+  'exercise.matchHint': 'Tap an item on the left, then its pair on the right',
+  'exercise.matchPercent': 'Pairs right: {score}%',
+  'exercise.pairNumber': 'pair {n}',
+  'exercise.clearAll': 'Clear',
 } as const satisfies Record<string, string | EnPlural>;
 
 export type MessageKey = keyof typeof en;

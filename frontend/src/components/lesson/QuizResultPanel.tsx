@@ -7,8 +7,11 @@ type Props = {
   result: AnswerResult | null;
   // Text of the correct option, shown in the wrong-answer panel.
   correctText: string;
-  // The typed answer of a TRANSLATE question (its result has a score); ignored otherwise.
+  // The answer as text of a TRANSLATE, TRANSCRIBE or WORD_BANK question (its result has a score);
+  // ignored otherwise.
   answerText?: string;
+  // MATCH: the score is the percent of right pairs; there is no text answer and no expected text.
+  pairsAnswer?: boolean;
   canCheck: boolean;
   // True while the answer request is in flight: the check button is locked.
   submitting: boolean;
@@ -24,6 +27,7 @@ export default function QuizResultPanel({
   result,
   correctText,
   answerText = '',
+  pairsAnswer = false,
   canCheck,
   submitting,
   onCheck,
@@ -31,8 +35,10 @@ export default function QuizResultPanel({
   buttonRef,
 }: Props) {
   const { t } = useI18n();
-  // TRANSLATE results carry a score (ADR 0007); CHOICE and LISTEN results do not.
-  const graded = result !== null && result.score != null;
+  // Text results (TRANSLATE, TRANSCRIBE, WORD_BANK) carry a score (ADR 0007, ADR 0008); CHOICE and LISTEN
+  // results do not. MATCH results carry a score too but are shown separately.
+  const pairsGraded = pairsAnswer && result !== null && result.score != null;
+  const graded = !pairsGraded && result !== null && result.score != null;
   const expected = result?.expected ?? '';
   // A passing answer that is not an exact match still shows the reference translation.
   // Article-only slip (E4): shown for passed TRANSLATE answers only.
@@ -54,7 +60,9 @@ export default function QuizResultPanel({
                 <span className="quiz-xp">{t('quiz.xpGained', { xp: result.xpGained })}</span>
               )}
             </p>
-            {graded ? (
+            {pairsGraded ? (
+              <p className="exercise-score">{t('exercise.matchPercent', { score: result.score ?? 0 })}</p>
+            ) : graded ? (
               <>
                 <p className="exercise-score">{t('exercise.score', { score: result.score ?? 0 })}</p>
                 {showArticleHint && <p className="exercise-article-hint">{t('exercise.articleHint')}</p>}
@@ -74,7 +82,7 @@ export default function QuizResultPanel({
                 </dl>
               </>
             ) : (
-              !result.correct && <p className="quiz-correct-answer">{t('quiz.correctAnswer', { answer: correctText })}</p>
+              !result.correct && !pairsAnswer && <p className="quiz-correct-answer">{t('quiz.correctAnswer', { answer: correctText })}</p>
             )}
             {result.explanation && <p className="quiz-explanation">{result.explanation}</p>}
             <button

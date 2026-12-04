@@ -10,12 +10,15 @@ export type Session = {
 export type Topic = { slug: string; title: string; description: string };
 // PROGRAMMING courses are programming languages; LANGUAGE is English for IT (ADR 0005).
 export type Course = { slug: string; title: string; kind: 'PROGRAMMING' | 'LANGUAGE' };
-// Exercise types (ADR 0007). A missing or null type means CHOICE (older backends, older rows).
-export type QuestionType = 'CHOICE' | 'TRANSLATE' | 'LISTEN';
-// Direction of a TRANSLATE question: RU_EN = translate Russian into English.
+// Exercise types (ADR 0007, ADR 0008). A missing or null type means CHOICE (older backends, older rows).
+export type QuestionType = 'CHOICE' | 'TRANSLATE' | 'LISTEN' | 'WORD_BANK' | 'TRANSCRIBE' | 'MATCH';
+// Direction of a TRANSLATE or WORD_BANK question: RU_EN = translate Russian into English.
 export type TranslationDirection = 'RU_EN' | 'EN_RU';
 // TRANSLATE has no options and the prompt is the source sentence; LISTEN carries the English passage
-// the client reads aloud. Never includes the correct answer or the accepted translations.
+// the client reads aloud (TRANSCRIBE too). WORD_BANK carries the shuffled tiles (correct words and
+// decoys, not marked); MATCH carries the left and right items, each side shuffled, without the pairing.
+// Never includes the correct answer or the accepted translations. Lists that do not apply are empty;
+// older backends may omit them.
 export type Question = {
   id: number;
   prompt: string;
@@ -23,7 +26,12 @@ export type Question = {
   type?: QuestionType | null;
   direction?: TranslationDirection | null;
   audioText?: string | null;
+  bank?: string[] | null;
+  left?: string[] | null;
+  right?: string[] | null;
 };
+// One MATCH pair: [index into Question.left, index into Question.right] as received by the client.
+export type IndexPair = [number, number];
 // A question whose latest attempt by the user was wrong (ADR 0006); never includes the correct answer.
 export type MistakeQuestion = Question & { topicSlug: string };
 export type AnswerResult = {
@@ -33,10 +41,11 @@ export type AnswerResult = {
   xpGained: number;
   totalXp: number;
   streakDays: number;
-  // TRANSLATE only (correctIndex is then -1): match 0-100 and the closest accepted answer; null otherwise.
+  // Text types (TRANSLATE, WORD_BANK, TRANSCRIBE; correctIndex is then -1): match 0-100 and the closest
+  // accepted answer. MATCH: score is the percent of right pairs, expected is null. Null for CHOICE, LISTEN.
   score?: number | null;
   expected?: string | null;
-  // TRANSLATE only: passed, but differs from the closest accepted answer only by a/an/the.
+  // Text types only: passed, but differs from the closest accepted answer only by a/an/the.
   // Always set on the client: answer() and answerText() default it to false when missing.
   articleOnly: boolean;
 };
@@ -113,11 +122,18 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ questionId, selectedIndex }) },
       token,
     ).then(toAnswerResult),
-  // TRANSLATE answer: non-blank text, at most MAX_ANSWER_LENGTH characters (400 otherwise).
+  // TRANSLATE, WORD_BANK and TRANSCRIBE answer: non-blank text, at most MAX_ANSWER_LENGTH characters (400 otherwise).
   answerText: (token: string, questionId: number, text: string, lang: Lang = 'en') =>
     request<AnswerResponse>(
       `/api/answers?${langQuery(lang)}`,
       { method: 'POST', body: JSON.stringify({ questionId, text }) },
+      token,
+    ).then(toAnswerResult),
+  // MATCH answer: one pair per left item, each right item used once (400 otherwise).
+  answerPairs: (token: string, questionId: number, pairs: IndexPair[], lang: Lang = 'en') =>
+    request<AnswerResponse>(
+      `/api/answers?${langQuery(lang)}`,
+      { method: 'POST', body: JSON.stringify({ questionId, pairs }) },
       token,
     ).then(toAnswerResult),
   // Oldest mistake first, at most 20. Without a course, mistakes from all topics.
