@@ -776,7 +776,8 @@ final class StarterContent {
 
     /**
      * All starter topics in learning order: the original topics first, then the expansion area classes
-     * (plan 2026-12-09-content-expansion). Each content branch edits only its own area class.
+     * (plan 2026-12-09-content-expansion), then the ten English theme classes (plan
+     * 2026-12-10-english-themes-100-lessons). Each content branch edits only its own class.
      */
     static final List<StarterTopic> TOPICS = concat(
             BASE_TOPICS,
@@ -784,7 +785,17 @@ final class StarterContent {
             ContentPython.TOPICS,
             ContentJavaScript.TOPICS,
             ContentJavaBooks.TOPICS,
-            ContentJavaInterview.TOPICS);
+            ContentJavaInterview.TOPICS,
+            ContentEnglishMemory.TOPICS,
+            ContentEnglishHardware.TOPICS,
+            ContentEnglishSoftware.TOPICS,
+            ContentEnglishNetwork.TOPICS,
+            ContentEnglishDev.TOPICS,
+            ContentEnglishCloud.TOPICS,
+            ContentEnglishSecurity.TOPICS,
+            ContentEnglishDatabase.TOPICS,
+            ContentEnglishMobile.TOPICS,
+            ContentEnglishSupport.TOPICS);
 
     @SafeVarargs
     private static List<StarterTopic> concat(List<StarterTopic>... lists) {
