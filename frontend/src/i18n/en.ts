@@ -11,12 +11,9 @@ const en = {
   'legal.back': 'Back to sign in',
   'legal.privacyTitle': 'Privacy Policy',
   'legal.termsTitle': 'Terms of Use',
-
-  'login.continueApple': 'Continue with Apple',
   'login.continueGoogle': 'Continue with Google',
   'login.continueEmail': 'Continue with email',
   'login.lastUsed': 'Last used',
-  'login.comingSoonApple': 'Sign in with Apple is coming soon',
   'login.comingSoonGoogle': 'Sign in with Google is coming soon',
   'login.back': 'Back',
   'login.nameLabel': 'Name',

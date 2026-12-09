@@ -18,9 +18,8 @@ const TOAST_MS = 2200;
 // Matches the panel slide-in in login.css, so focus lands after the email panel is in place.
 const SLIDE_IN_MS = 320;
 const PROVIDER_TOASTS = {
-  apple: 'login.comingSoonApple',
   google: 'login.comingSoonGoogle',
-} as const satisfies Record<'apple' | 'google', MessageKey>;
+} as const satisfies Record<'google', MessageKey>;
 
 export default function LoginPage({ onLogin }: Props) {
   const { t } = useI18n();
