@@ -108,10 +108,10 @@ final class ContentEnglishDatabase {
                                 opt("One user record", "Одну запись о пользователе"),
                                 opt("The data type of a column", "Тип данных столбца"),
                                 opt("A backup of the database", "Резервную копию базы данных"))),
-                StarterQuestion.translate(TranslationDirection.EN_RU, "Each column has a name.",
-                        "“Column” means «столбец»; “has a name” means «имеет имя» or «есть имя».",
-                        "«Column» — «столбец»; «has a name» — «имеет имя» или «есть имя».",
-                        "Каждый столбец имеет имя.", "У столбца есть имя.", "Каждый столбец имеет название."));
+                StarterQuestion.translate(TranslationDirection.EN_RU, "A column has a name.",
+                        "“A column” means «столбец»; “has a name” means «имеет имя» or «есть имя».",
+                        "«A column» — «столбец»; «has a name» — «имеет имя» или «есть имя».",
+                        "У столбца есть имя.", "Столбец имеет имя.", "Столбец имеет название."));
     }
 
     /** Lesson 02: simple SELECT queries that read rows from one table. */
@@ -201,10 +201,10 @@ final class ContentEnglishDatabase {
                         "An id column with a unique value for each user is a common primary key. Names can repeat.",
                         "Столбец id с уникальным значением для каждого пользователя — обычный первичный ключ. Имена могут повторяться.",
                         same("name", "id", "created_at", "bio")),
-                StarterQuestion.translate(TranslationDirection.RU_EN, "Внешний ключ ссылается на таблицу.",
-                        "“Внешний ключ” means “foreign key”, and “ссылается” means “references”.",
-                        "«Внешний ключ» — «foreign key», «ссылается» — «references».",
-                        "Foreign key references table."),
+                StarterQuestion.translate(TranslationDirection.RU_EN, "Внешние ключи связывают таблицы.",
+                        "“Внешние ключи” means “foreign keys”, and “связывают” means “link”.",
+                        "«Внешние ключи» — «foreign keys», «связывают» — «link».",
+                        "Foreign keys link tables."),
                 choice("Which statement about a foreign key is correct?",
                         "Какое утверждение о внешнем ключе верно?", 1,
                         "A foreign key refers to a key in another table. Its values can repeat, and it may be empty.",
@@ -233,9 +233,9 @@ final class ContentEnglishDatabase {
                         "“Point to” means that a foreign key refers to another table.",
                         "«Point to» значит, что внешний ключ ссылается на другую таблицу."),
                 StarterQuestion.match("Match each term to its meaning.", "Соедините термин с его значением.",
-                        "A primary key identifies each row, a foreign key links to another table, and NULL means that no value is stored.",
-                        "Первичный ключ определяет строку, внешний ключ связывает с другой таблицей, NULL значит, что значение не записано.",
-                        new StarterPair("primary key", "uniquely identifies each row"),
+                        "A primary key identifies each row and is never NULL, a foreign key links to another table, and NULL means that no value is stored.",
+                        "Первичный ключ определяет строку и никогда не бывает NULL, внешний ключ связывает с другой таблицей, NULL значит, что значение не записано.",
+                        new StarterPair("primary key", "identifies each row and is never NULL"),
                         new StarterPair("foreign key", "refers to a row in another table"),
                         new StarterPair("unique", "no two rows share the value"),
                         new StarterPair("NULL", "no value is stored")),
@@ -244,10 +244,10 @@ final class ContentEnglishDatabase {
                         "The passage says the foreign key points to the customers table.",
                         "В тексте сказано, что внешний ключ указывает на таблицу customers.",
                         same("orders", "customers", "products", "payments")),
-                StarterQuestion.translate(TranslationDirection.EN_RU, "Each primary key must be unique.",
-                        "“Primary key” means «первичный ключ»; “unique” means «уникален».",
-                        "«Primary key» — «первичный ключ»; «unique» — «уникален».",
-                        "Каждый первичный ключ уникален.", "Первичный ключ уникален."));
+                StarterQuestion.translate(TranslationDirection.EN_RU, "Keys must be unique.",
+                        "“Keys” means «ключи»; “must be unique” means «должны быть уникальными» or «уникальны».",
+                        "«Keys» — «ключи»; «must be unique» — «должны быть уникальными» или «уникальны».",
+                        "Ключи должны быть уникальными.", "Ключи уникальны."));
     }
 
     /** Lesson 04: indexes speed up reads and slow down writes. */
@@ -319,10 +319,10 @@ final class ContentEnglishDatabase {
                                 opt("They became a little slower", "Стали немного медленнее"),
                                 opt("They stopped working", "Перестали работать"),
                                 opt("Nothing changed", "Ничего не изменилось"))),
-                StarterQuestion.translate(TranslationDirection.EN_RU, "Too many indexes slow down writes.",
+                StarterQuestion.translate(TranslationDirection.EN_RU, "Indexes slow down writes.",
                         "“Slow down” means “make slower”; “writes” are inserts, updates and deletes.",
                         "«Slow down» — «замедлять»; «writes» — вставки, обновления и удаления.",
-                        "Много индексов замедляют запись.", "Много индексов замедляет запись."));
+                        "Индексы замедляют запись.", "Индексы замедляют записи."));
     }
 
     /** Lesson 05: backups protect data, and a backup is only useful if it can be restored. */
@@ -349,9 +349,9 @@ final class ContentEnglishDatabase {
                                 opt("To remove duplicate rows automatically", "Чтобы автоматически удалять дубликаты строк"),
                                 opt("To replace the need for a primary key", "Чтобы заменить первичный ключ"))),
                 StarterQuestion.translate(TranslationDirection.RU_EN, "Резервную копию нужно проверять.",
-                        "“Backup must be tested” means the copy should be checked. “Backups must be tested” is also correct.",
-                        "«Backup must be tested» — копию нужно проверить; вариант с «Backups» тоже верен.",
-                        "Backup must be tested.", "Backups must be tested.", "We must test backups."),
+                        "“Backups must be tested” means the copies should be checked. “Backup must be tested” is also correct.",
+                        "«Backups must be tested» — копии нужно проверить; вариант с «Backup» тоже верен.",
+                        "Backups must be tested.", "Backup must be tested.", "We must test backups."),
                 choice("Which statement about a restore is correct?", "Какое утверждение о восстановлении верно?", 1,
                         "Restore means copying the data back from a backup. A backup that was never tested may not work.",
                         "Restore — восстановление данных из копии. Непроверенная копия может не сработать.",
@@ -387,7 +387,7 @@ final class ContentEnglishDatabase {
                         new StarterPair("retention", "how long backups are kept")),
                 StarterQuestion.listen("Our nightly backup ran at 2 a.m. Yesterday the restore test failed, because "
                                 + "the backup file was empty. We now check every backup before we trust it.",
-                        "What do the team members do now?", "Что теперь делает команда?", 1,
+                        "What does the team do now?", "Что теперь делает команда?", 1,
                         "The passage says every backup is checked before the team trusts it.",
                         "В тексте сказано, что каждую копию проверяют, прежде чем ей доверять.",
                         List.of(
@@ -398,7 +398,7 @@ final class ContentEnglishDatabase {
                 StarterQuestion.translate(TranslationDirection.EN_RU, "Keep a copy off site.",
                         "“Off site” means in another location, not in the main building or data centre.",
                         "«Off site» — в другом месте, не в основном здании или дата-центре.",
-                        "Храните копию вне площадки.", "Держите копию вне площадки."));
+                        "Храните копию вне площадки.", "Держите копию вне площадки.", "Храните копию удалённо."));
     }
 
     /** Lesson 06: a transaction keeps a group of changes all or nothing. */
@@ -425,7 +425,7 @@ final class ContentEnglishDatabase {
                 StarterQuestion.translate(TranslationDirection.RU_EN, "Всё или ничего.",
                         "“All or nothing” is the core idea of a transaction: either every change is applied, or none is.",
                         "«All or nothing» — главная идея транзакции: либо применяются все изменения, либо ни одно.",
-                        "All or nothing.", "Either all or nothing."),
+                        "All or nothing.", "Either all or nothing.", "Everything or nothing."),
                 choice("Which statement about ROLLBACK is correct?", "Какое утверждение о ROLLBACK верно?", 1,
                         "ROLLBACK cancels the uncommitted changes of the current transaction, so the data returns to its state before the transaction began.",
                         "ROLLBACK отменяет незафиксированные изменения текущей транзакции, и данные возвращаются к состоянию до её начала.",
@@ -475,7 +475,7 @@ final class ContentEnglishDatabase {
                         "“Roll back” means undo the transaction with ROLLBACK; “on error” means «при ошибке».",
                         "«Roll back» — откатить транзакцию (ROLLBACK); «on error» — «при ошибке».",
                         "Откатите транзакцию при ошибке.", "Откатывайте транзакцию при ошибке.",
-                        "Откатите транзакцию при сбое."));
+                        "Откатите транзакцию при сбое.", "Откатывайте транзакцию при ошибках."));
     }
 
     /** Lesson 07: common data types and when to choose each one. */
@@ -513,7 +513,7 @@ final class ContentEnglishDatabase {
                 StarterQuestion.wordBank(TranslationDirection.RU_EN, "DATE хранит только даты.",
                         "DATE keeps the calendar date without a time part. “Timestamp” also keeps the time, and “always” is not needed here.",
                         "DATE хранит календарную дату без времени. «Timestamp» хранит и время, а «always» здесь лишнее.",
-                        List.of("timestamp", "always"), "DATE stores only dates."),
+                        List.of("timestamp", "always"), "DATE stores only dates.", "DATE only stores dates."),
                 choice("Which type is best for a yes or no flag?",
                         "Какой тип лучше всего подходит для флага «да или нет»?", 0,
                         "BOOLEAN (TINYINT(1) in MySQL) stores true or false, which fits a yes or no flag.",
@@ -539,7 +539,7 @@ final class ContentEnglishDatabase {
                 StarterQuestion.translate(TranslationDirection.EN_RU, "Store dates in UTC.",
                         "UTC is a common time standard, so times from different zones can be compared.",
                         "UTC — общий стандарт времени, поэтому времена из разных часовых поясов можно сравнивать.",
-                        "Храните даты в UTC.", "Даты храните в UTC."));
+                        "Храните даты в UTC.", "Даты храните в UTC.", "Сохраняйте даты в UTC."));
     }
 
     /** Lesson 08: joins combine rows from two tables by a condition. */
@@ -611,7 +611,7 @@ final class ContentEnglishDatabase {
                 StarterQuestion.translate(TranslationDirection.EN_RU, "Join on the foreign key.",
                         "“Join on” means join by a condition; here the condition is a foreign key match.",
                         "«Join on» — соединить по условию; здесь условие — совпадение внешнего ключа.",
-                        "Соединяйте по внешнему ключу.", "Соединить по внешнему ключу."));
+                        "Соединяйте по внешнему ключу.", "Соединить по внешнему ключу.", "Соедините по внешнему ключу."));
     }
 
     /** Lesson 09: migrations change the schema step by step, in version control. */
@@ -691,7 +691,8 @@ final class ContentEnglishDatabase {
                         "“Run migrations” means «запускать миграции»; “before the deploy” means «до деплоя» or «перед деплоем».",
                         "«Run migrations» — запускать миграции; «before the deploy» — до деплоя или перед деплоем.",
                         "Запускайте миграции до деплоя.", "Применяйте миграции до деплоя.",
-                        "Запустите миграции перед деплоем."));
+                        "Запустите миграции перед деплоем.", "Запустите миграции до деплоя.",
+                        "Запускайте миграции перед деплоем."));
     }
 
     /** Lesson 10 (hardest): describing a slow query clearly in a report. */
@@ -704,21 +705,27 @@ final class ContentEnglishDatabase {
                         "The exact query and the measured time let others reproduce and check the problem.",
                         "Точный запрос и измеренное время помогают другим повторить и проверить проблему.",
                         List.of(
-                                opt("The exact SQL query and how long it takes",
-                                        "Точный SQL-запрос и то, сколько он выполняется"),
-                                opt("Your favourite database brand", "Ваша любимая марка базы данных"),
-                                opt("A joke about the database", "Шутка про базу данных"),
-                                opt("The picture on your desktop", "Картинка на вашем рабочем столе"))),
+                                opt("The exact SQL query and how long it took to run",
+                                        "Точный SQL-запрос и то, сколько он выполнялся"),
+                                opt("The version of the database driver the team uses",
+                                        "Версия драйвера базы данных, который использует команда"),
+                                opt("A screenshot of last month's monitoring dashboard",
+                                        "Скриншот панели мониторинга за прошлый месяц"),
+                                opt("The list of all developers who joined this year",
+                                        "Список разработчиков, пришедших в этом году"))),
                 choice("Which evidence best shows that a query is slow?",
                         "Какие данные лучше всего показывают, что запрос медленный?", 2,
                         "A measured time with a comparison is clear evidence. Vague feelings are not enough.",
                         "Измеренное время со сравнением — понятное доказательство. Одних ощущений недостаточно.",
                         List.of(
-                                opt("Someone said it feels slow", "Кто-то сказал, что он кажется медленным"),
-                                opt("The page looked strange yesterday", "Вчера страница выглядела странно"),
-                                opt("The query took 4.2 seconds for 10,000 rows, up from 0.3 seconds last week",
-                                        "Запрос занял 4,2 секунды на 10 000 строк, раньше — 0,3 секунды на прошлой неделе"),
-                                opt("The database is probably broken", "База, наверное, сломана"))),
+                                opt("The query took a long time for some users",
+                                        "Запрос долго выполнялся у некоторых пользователей"),
+                                opt("Several users reported timeouts on the search page",
+                                        "Несколько пользователей сообщили о таймаутах на странице поиска"),
+                                opt("The query took 4.2 s on 10,000 rows, up from 0.3 s",
+                                        "Запрос занял 4,2 с на 10 000 строк, раньше — 0,3 с"),
+                                opt("The team noticed the search page feels slower lately",
+                                        "Команда заметила, что страница поиска стала медленнее"))),
                 StarterQuestion.translate(TranslationDirection.RU_EN, "Запрос работает медленно.",
                         "“Запрос” means “query”; “работает медленно” means “runs slowly” or “is slow”.",
                         "«Запрос» — «query»; «работает медленно» — «runs slowly» или «is slow».",
@@ -727,15 +734,18 @@ final class ContentEnglishDatabase {
                         "A clear report states the steps, the measured time and the expected time.",
                         "Понятный отчёт содержит шаги, измеренное время и ожидаемое время.",
                         List.of(
-                                opt("It is broken sometimes", "Иногда оно ломается"),
-                                opt("The search page takes 8 seconds to load for user 12 at 10:00; expected under 1 second",
-                                        "Страница поиска грузится 8 секунд у пользователя 12 в 10:00; ожидается меньше 1 секунды"),
-                                opt("Please fix it soon", "Пожалуйста, быстро исправьте"),
-                                opt("It does not work at all", "Оно вообще не работает"))),
+                                opt("The search page loads slowly for some users and should be faster",
+                                        "Страница поиска у некоторых пользователей грузится медленно и её нужно ускорить"),
+                                opt("The search page takes 8 seconds to load; expected under 1 second",
+                                        "Страница поиска грузится 8 секунд; ожидается меньше 1 секунды"),
+                                opt("The search page got slower after the last release, so please check it",
+                                        "Страница поиска стала медленнее после последнего релиза, пожалуйста, проверьте"),
+                                opt("Users say the search page loads slowly on some devices",
+                                        "Пользователи говорят, что страница поиска грузится медленно на некоторых устройствах"))),
                 StarterQuestion.wordBank(TranslationDirection.RU_EN, "Укажите время выполнения.",
-                        "A report should include how long the query took. “Ignore” and “guess” are the opposite of good practice.",
-                        "В отчёте нужно указать, сколько шло выполнение. «Ignore» и «guess» — противоположность хорошей практике.",
-                        List.of("ignore", "guess"), "Include the execution time."),
+                        "A report should include how long the query took. “Plan” and “errors” are not in this sentence.",
+                        "В отчёте нужно указать, сколько шло выполнение. «Plan» и «errors» в этой фразе не нужны.",
+                        List.of("plan", "errors"), "Include the execution time."),
                 choice("A query is slow only in production. What should you compare first?",
                         "Запрос медленный только в продакшене. Что сравнить в первую очередь?", 0,
                         "Different data size or missing indexes often explain the gap, so compare them first.",
@@ -763,15 +773,19 @@ final class ContentEnglishDatabase {
                         "The passage proposes an index on created_at and a test on a copy of the data first.",
                         "В тексте предлагается индекс по created_at и сначала проверка на копии данных.",
                         List.of(
-                                opt("Delete the orders table", "Удалить таблицу orders"),
-                                opt("Add an index on created_at and test it on a copy",
-                                        "Добавить индекс по created_at и проверить на копии"),
-                                opt("Remove the WHERE clause", "Убрать предложение WHERE"),
-                                opt("Stop joining with customers", "Перестать соединять с customers"))),
-                StarterQuestion.translate(TranslationDirection.EN_RU, "Please send the query and timings.",
+                                opt("Rewrite the report in a different programming language",
+                                        "Переписать отчёт на другом языке программирования"),
+                                opt("Add an index on created_at and test it on a copy first",
+                                        "Добавить индекс по created_at и сначала проверить его на копии"),
+                                opt("Remove the filter on created_at from the report query",
+                                        "Убрать фильтр по created_at из запроса отчёта"),
+                                opt("Split the orders table into two smaller tables today",
+                                        "Разбить таблицу orders на две меньшие таблицы сегодня"))),
+                StarterQuestion.translate(TranslationDirection.EN_RU, "Please send the timings.",
                         "“Timings” means measured times, so «замеры» is the closest word.",
                         "«Timings» — измеренное время; ближайшее по смыслу слово — «замеры».",
-                        "Пришлите запрос и замеры.", "Отправьте запрос и замеры."));
+                        "Пожалуйста, пришлите замеры.", "Пришлите замеры, пожалуйста.",
+                        "Отправьте замеры, пожалуйста."));
     }
 
     private static StarterTopic topic(String slug, String title, String titleRu, String description,
