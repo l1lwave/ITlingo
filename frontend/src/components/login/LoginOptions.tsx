@@ -1,13 +1,13 @@
 import type { ReactNode, RefObject } from 'react';
 import { useI18n } from '../../i18n';
-import { AppleIcon, GoogleIcon, MailIcon } from './LoginIcons';
+import { GoogleIcon, MailIcon } from './LoginIcons';
 import type { LoginMethod } from './loginStorage';
 
 type Props = {
   hidden: boolean;
   lastMethod: LoginMethod | null;
   emailButtonRef: RefObject<HTMLButtonElement | null>;
-  onProvider: (provider: 'apple' | 'google') => void;
+  onProvider: (provider: 'google') => void;
   onEmail: () => void;
 };
 
@@ -19,11 +19,6 @@ export default function LoginOptions({ hidden, lastMethod, emailButtonRef, onPro
 
   return (
     <div className="login-panel login-options" data-hidden={hidden ? 'true' : 'false'} aria-hidden={hidden}>
-      <button className="login-btn login-btn-light" type="button" onClick={() => onProvider('apple')}>
-        <AppleIcon className="login-btn-icon" />
-        {t('login.continueApple')}
-        {badge('apple')}
-      </button>
       <button className="login-btn login-btn-light" type="button" onClick={() => onProvider('google')}>
         <GoogleIcon className="login-btn-icon" />
         {t('login.continueGoogle')}

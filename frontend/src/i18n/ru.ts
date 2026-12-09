@@ -9,12 +9,9 @@ const ru: RussianMessages = {
   'legal.back': 'Назад ко входу',
   'legal.privacyTitle': 'Политика конфиденциальности',
   'legal.termsTitle': 'Условия использования',
-
-  'login.continueApple': 'Продолжить с Apple',
   'login.continueGoogle': 'Продолжить с Google',
   'login.continueEmail': 'Продолжить с почтой',
   'login.lastUsed': 'Последний вход',
-  'login.comingSoonApple': 'Вход через Apple скоро будет доступен',
   'login.comingSoonGoogle': 'Вход через Google скоро будет доступен',
   'login.back': 'Назад',
   'login.nameLabel': 'Имя',
