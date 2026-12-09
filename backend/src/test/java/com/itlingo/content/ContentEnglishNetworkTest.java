@@ -2,6 +2,7 @@ package com.itlingo.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.itlingo.content.StarterContent.StarterQuestion;
 import com.itlingo.content.StarterContent.StarterTopic;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,23 @@ class ContentEnglishNetworkTest {
             assertThat(topic.description()).as("description of %s", topic.slug()).isNotBlank();
             assertThat(topic.descriptionRu()).as("descriptionRu of %s", topic.slug()).isNotBlank();
         });
+    }
+
+    @Test
+    void shouldAcceptTheItsVariantButRejectAWrongSentenceForTheSlowSpeedTranslation() {
+        StarterQuestion question = ContentEnglishNetwork.TOPICS.stream()
+                .filter(t -> t.slug().equals("en-network-06"))
+                .flatMap(t -> t.questions().stream())
+                .filter(q -> q.prompt().equals("Я проверил скорость, и она низкая."))
+                .findFirst()
+                .orElseThrow();
+
+        // "it's" and "its" are the same word after normalization, so the variant with an apostrophe passes.
+        assertThat(AnswerGrader.grade("I checked the speed and it's low.", question.acceptedAnswers()).passed())
+                .isTrue();
+        // A clearly unrelated sentence must fail.
+        assertThat(AnswerGrader.grade("Yesterday I bought a new laptop.", question.acceptedAnswers()).passed())
+                .isFalse();
     }
 
     @Test
