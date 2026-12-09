@@ -73,7 +73,7 @@ final class ContentJavaInterview {
                                     1,
                                     "Integer.valueOf() caches the values from -128 to 127, so boxed values in this range are the same object. Compare boxed numbers with equals() to be safe.",
                                     "Integer.valueOf() кеширует значения от -128 до 127, поэтому упакованные значения из этого диапазона — один и тот же объект. Чтобы не ошибиться, сравнивайте числа через equals().",
-                                    same("0 to 100", "-128 to 127", "-1 to 255", "1 to 1000")),
+                                    same("0 to 1000", "-128 to 127", "-1 to 255", "1 to 1000")),
                             new StarterContent.StarterQuestion(
                                     "Which exception is checked, so the compiler requires it to be caught or declared?",
                                     "Какое исключение является проверяемым, поэтому компилятор требует его перехватить или объявить?",
@@ -290,7 +290,7 @@ final class ContentJavaInterview {
                                             opt("Adding Integer values only", "Добавление только значений Integer"),
                                             opt("Reading Number values from the list", "Чтение значений Number из списка"),
                                             opt("Adding any Number value to the list", "Добавление любого значения Number в список"),
-                                            opt("Removing all null elements from the list", "Удаление всех null-элементов из списка"))),
+                                            opt("Sorting the list by adding elements", "Сортировка списка через добавление элементов"))),
                             StarterContent.StarterQuestion.translate(TranslationDirection.RU_EN,
                                     "Используйте Comparator, если нужен порядок, отличный от естественного.",
                                     "A Comparator gives a custom ordering, while Comparable defines the natural one of the class.",
@@ -324,8 +324,8 @@ final class ContentJavaInterview {
                                     "Which thread state does a thread enter while it runs Thread.sleep(1000)?",
                                     "В каком состоянии находится поток, пока выполняется Thread.sleep(1000)?",
                                     2,
-                                    "A thread that sleeps for a set time is in TIMED_WAITING. It does not hold any monitor it has not already acquired.",
-                                    "Поток, который спит заданное время, находится в состоянии TIMED_WAITING. Он не захватывает мониторы, которых ещё не держал.",
+                                    "A thread that sleeps for a set time is in TIMED_WAITING. sleep() does not release monitors the thread already holds.",
+                                    "Поток, который спит заданное время, находится в состоянии TIMED_WAITING. sleep() не освобождает мониторы, которые поток уже удерживает.",
                                     same("RUNNABLE", "BLOCKED", "TIMED_WAITING", "NEW")),
                             new StarterContent.StarterQuestion(
                                     "Which keyword makes a write visible to other threads, but does not make `count++` atomic?",
