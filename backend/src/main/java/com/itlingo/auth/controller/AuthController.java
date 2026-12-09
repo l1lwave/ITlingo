@@ -1,6 +1,7 @@
 package com.itlingo.auth.controller;
 
 import com.itlingo.auth.dto.AuthResponse;
+import com.itlingo.auth.dto.GoogleSignInRequest;
 import com.itlingo.auth.dto.LoginRequest;
 import com.itlingo.auth.dto.RegisterRequest;
 import com.itlingo.auth.dto.UserResponse;
@@ -29,6 +30,11 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<AuthResponse> google(@Valid @RequestBody GoogleSignInRequest request) {
+        return ResponseEntity.ok(authService.googleSignIn(request.idToken()));
     }
 
     // Deliberately NOT reading the X-User-Id header here — this service independently

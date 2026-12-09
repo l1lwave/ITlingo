@@ -14,7 +14,7 @@ const en = {
   'login.continueGoogle': 'Continue with Google',
   'login.continueEmail': 'Continue with email',
   'login.lastUsed': 'Last used',
-  'login.comingSoonGoogle': 'Sign in with Google is coming soon',
+  'login.googleFailed': "Couldn't sign in with Google. Try again or use email.",
   'login.back': 'Back',
   'login.nameLabel': 'Name',
   'login.emailLabel': 'Email',

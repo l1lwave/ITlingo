@@ -109,6 +109,9 @@ export const api = {
     }),
   login: (email: string, password: string) =>
     request<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  // Exchanges a Google ID token for the app session (ADR 0009); same response as login.
+  googleSignIn: (idToken: string) =>
+    request<Session>('/api/auth/google', { method: 'POST', body: JSON.stringify({ idToken }) }),
   // Content endpoints take the interface language; the backend falls back to English.
   courses: (lang: Lang = 'en') => request<Course[]>(`/api/courses?${langQuery(lang)}`),
   // Without a course the backend returns all topics; with one, only that course's topics.

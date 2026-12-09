@@ -21,5 +21,10 @@ jwt:
   secret: ${JWT_SECRET:changeme-local-dev-jwt-secret-do-not-use-in-production}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
+# OAuth Client ID of the Google "Web application" client (not a secret; ADR 0009).
+# Empty disables POST /api/auth/google (503).
+google:
+  client-id: ${GOOGLE_CLIENT_ID:}
+
 cors:
   allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:5173}

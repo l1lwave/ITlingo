@@ -12,7 +12,7 @@ const ru: RussianMessages = {
   'login.continueGoogle': 'Продолжить с Google',
   'login.continueEmail': 'Продолжить с почтой',
   'login.lastUsed': 'Последний вход',
-  'login.comingSoonGoogle': 'Вход через Google скоро будет доступен',
+  'login.googleFailed': 'Не удалось войти через Google. Попробуйте ещё раз или войдите по почте.',
   'login.back': 'Назад',
   'login.nameLabel': 'Имя',
   'login.emailLabel': 'Почта',
