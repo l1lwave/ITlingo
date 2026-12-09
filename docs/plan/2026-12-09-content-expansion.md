@@ -30,10 +30,10 @@ edit their own file.
 | Area class | Course | Topics (basic → hard) |
 |------------|--------|-----------------------|
 | `ContentEnglish` | `english-it` | E-basics (be, articles, plurals); E-tenses (present/past/future); E-modals (can, must, should, might); E-conditionals; E-work-talk (standups, PR reviews); E-interview (describing experience, STAR answers); E-listening-hard (long passages, business vocabulary) |
-| `ContentPython` | `programming` | Python basics; Python data structures; Python functions and files; Automation with Python |
-| `ContentJavaScript` | `programming` | JS basics; JS functions and scope; JS objects, arrays and async |
-| `ContentJavaBooks` | `programming` | Java OOP basics; Java collections; Java concurrency basics; clean code (names, functions, comments) |
-| `ContentJavaInterview` | `programming` | Java interview: core basics → OOP and equality → collections and generics → concurrency → JVM and memory → Spring basics |
+| `ContentPython` | `python` | Python basics; Python data structures; Python functions and files; Automation with Python |
+| `ContentJavaScript` | `javascript` | JS basics; JS functions and scope; JS objects, arrays and async |
+| `ContentJavaBooks` | `java` (clean code topic may use `SHARED`) | Java OOP basics; Java collections; Java concurrency basics; clean code (names, functions, comments) |
+| `ContentJavaInterview` | `java` | Java interview: core basics → OOP and equality → collections and generics → concurrency → JVM and memory → Spring basics |
 
 Topic slugs are lowercase and hyphenated. Every topic gets 10–20 questions. Mix the types where it fits:
 CHOICE, TRANSLATE, WORD_BANK, TRANSCRIBE, MATCH, LISTEN (ADR 0007, ADR 0008). Do not add new types.
