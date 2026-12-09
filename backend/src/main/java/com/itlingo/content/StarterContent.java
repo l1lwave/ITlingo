@@ -7,8 +7,10 @@ import java.util.List;
  * Starter courses, topics and questions in English and Russian. Questions are original.
  * Option order is identical in both languages because the correct answer is stored as an index.
  *
- * <p>To add a topic to a course, add one {@link StarterTopic} entry to {@link #TOPICS} whose first
- * argument is the course slug (or {@link #SHARED}). {@link ContentSeeder} inserts it, with its questions,
+ * <p>To add a topic to a course, add one {@link StarterTopic} entry to the {@code TOPICS} list of the matching
+ * area class ({@link ContentEnglish}, {@link ContentPython}, {@link ContentJavaScript}, {@link ContentJavaBooks},
+ * {@link ContentJavaInterview}); its first argument is the course slug from {@link #COURSES} (or
+ * {@link #SHARED}). {@link #TOPICS} concatenates them. {@link ContentSeeder} inserts it, with its questions,
  * into new and existing databases on the next start.
  *
  * <p>Exercise types (ADR 0007): a plain {@code new StarterQuestion(...)} is a CHOICE question. A translation
@@ -137,7 +139,8 @@ final class StarterContent {
             + "I am blocked because I still do not have access to the staging server, so I need help from "
             + "the DevOps team.";
 
-    static final List<StarterTopic> TOPICS = List.of(
+    /** The original starter topics; their order and text never change (seeded databases rely on it). */
+    private static final List<StarterTopic> BASE_TOPICS = List.of(
             new StarterTopic("java", "java",
                     "Java Basics", "Основы Java",
                     "Core Java concepts often asked in junior interviews.",
@@ -770,6 +773,23 @@ final class StarterContent {
                                     new StarterPair("smoke test", "a quick check that the main features still work"),
                                     new StarterPair("backlog", "a list of planned tasks waiting to be done"),
                                     new StarterPair("stand-up", "a short daily meeting about progress and blockers")))));
+
+    /**
+     * All starter topics in learning order: the original topics first, then the expansion area classes
+     * (plan 2026-12-09-content-expansion). Each content branch edits only its own area class.
+     */
+    static final List<StarterTopic> TOPICS = concat(
+            BASE_TOPICS,
+            ContentEnglish.TOPICS,
+            ContentPython.TOPICS,
+            ContentJavaScript.TOPICS,
+            ContentJavaBooks.TOPICS,
+            ContentJavaInterview.TOPICS);
+
+    @SafeVarargs
+    private static List<StarterTopic> concat(List<StarterTopic>... lists) {
+        return Arrays.stream(lists).flatMap(List::stream).toList();
+    }
 
     /** Options that read the same in both languages; Russian is left null and falls back to English. */
     private static List<StarterOption> same(String... texts) {
