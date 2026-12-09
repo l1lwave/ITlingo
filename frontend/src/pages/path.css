@@ -64,6 +64,40 @@ a.path-banner:active {
   margin-top: 18px;
 }
 
+/* Theme divider between lesson groups: a rule on both sides of the label. The row spacing rule
+   above does not reach across a divider, so the divider sets its own margins. */
+
+.path-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.path-divider:first-child {
+  margin-top: 0;
+}
+
+.path-divider::before,
+.path-divider::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--line);
+}
+
+.path-divider-label {
+  min-width: 0;
+  text-align: center;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
 .path-cell {
   grid-column: 2;
   display: flex;
