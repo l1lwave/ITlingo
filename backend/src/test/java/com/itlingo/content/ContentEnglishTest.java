@@ -1,0 +1,60 @@
+package com.itlingo.content;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.itlingo.content.StarterContent.StarterQuestion;
+import com.itlingo.content.StarterContent.StarterTopic;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+// Checks the first three English topics (plan 2026-12-09-content-expansion, wave 1). Needs no database.
+class ContentEnglishTest {
+
+    @Test
+    void shouldAddTheThreeEnglishTopicsInLearningOrderForTheEnglishCourse() {
+        // Touch StarterContent first: it must be initialized before the area classes (see their javadoc).
+        List<StarterTopic> all = StarterContent.TOPICS;
+        List<StarterTopic> english = ContentEnglish.TOPICS;
+
+        assertThat(all).containsSubsequence(english.toArray(new StarterTopic[0]));
+        assertThat(english).extracting(StarterTopic::slug)
+                .containsExactly("en-basics", "en-tenses", "en-modals");
+        assertThat(english).allSatisfy(topic -> assertThat(topic.course()).isEqualTo("english-it"));
+    }
+
+    @Test
+    void shouldHaveTenQuestionsWithTheExpectedTypesInEachTopic() {
+        List<StarterTopic> english = ContentEnglish.TOPICS;
+
+        assertThat(countByType(topicBySlug(english, "en-basics")))
+                .isEqualTo(Map.of(QuestionType.CHOICE, 6, QuestionType.TRANSLATE, 3, QuestionType.WORD_BANK, 1));
+        assertThat(countByType(topicBySlug(english, "en-tenses")))
+                .isEqualTo(Map.of(QuestionType.CHOICE, 5, QuestionType.TRANSLATE, 4, QuestionType.MATCH, 1));
+        assertThat(countByType(topicBySlug(english, "en-modals")))
+                .isEqualTo(Map.of(QuestionType.CHOICE, 5, QuestionType.TRANSLATE, 3,
+                        QuestionType.TRANSCRIBE, 1, QuestionType.LISTEN, 1));
+    }
+
+    @Test
+    void shouldHaveThreeOrFourOptionsAndAValidCorrectIndexForChoiceQuestions() {
+        ContentEnglish.TOPICS.forEach(topic -> topic.questions().stream()
+                .filter(q -> q.type().isOptionAnswer())
+                .forEach(q -> {
+                    assertThat(q.options()).as("options of %s", q.prompt()).hasSizeBetween(3, 4);
+                    assertThat(q.correctIndex()).as("correctIndex of %s", q.prompt())
+                            .isBetween(0, q.options().size() - 1);
+                }));
+    }
+
+    private static StarterTopic topicBySlug(List<StarterTopic> topics, String slug) {
+        return topics.stream().filter(t -> t.slug().equals(slug)).findFirst().orElseThrow();
+    }
+
+    private static Map<QuestionType, Integer> countByType(StarterTopic topic) {
+        return topic.questions().stream()
+                .map(StarterQuestion::type)
+                .collect(Collectors.toMap(type -> type, type -> 1, Integer::sum));
+    }
+}
