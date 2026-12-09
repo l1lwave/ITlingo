@@ -69,6 +69,19 @@ class ContentEnglishDevTest {
     }
 
     @Test
+    void shouldHaveAcceptedAnswersWithinFourWordsForTranslateAndWordBankQuestions() {
+        // Short answers keep one wrong word below the 80% pass threshold of AnswerGrader.
+        ContentEnglishDev.TOPICS.forEach(topic -> topic.questions().stream()
+                .filter(q -> q.type() == QuestionType.TRANSLATE || q.type() == QuestionType.WORD_BANK)
+                .forEach(q -> assertThat(q.acceptedAnswers())
+                        .as("acceptedAnswers of %s in %s", q.prompt(), topic.slug())
+                        .allSatisfy(answer -> assertThat(AnswerGrader.words(answer))
+                                .as("words of '%s' in %s", answer, topic.slug())
+                                .isNotEmpty()
+                                .hasSizeLessThanOrEqualTo(4))));
+    }
+
+    @Test
     void shouldMixChoiceWithOtherTypesInEachLesson() {
         // Every lesson mixes types: at least one CHOICE and at least one non-CHOICE question.
         ContentEnglishDev.TOPICS.forEach(topic -> {
