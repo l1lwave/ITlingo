@@ -27,6 +27,15 @@ class ContentPythonTest {
             List.of("[0, 4, 8]", "{'go': 2, 'python': 6}", "['odd' if n % 2 else 'even' for n in [1, 2, 3]]",
                     "['fig', 'pear', 'banana']", "('b', 1)", "TypeError", "IndexError", "KeyError"));
 
+    private static final String AUTOMATION_SLUG = "python-automation";
+
+    /** Text of the correct option of each CHOICE question of python-automation, in question order. */
+    private static final List<String> AUTOMATION_CORRECT_OPTIONS = List.of(
+            "'.gz'", "'exports'", "os.listdir(folder)", "['alpha', 'beta', '']", "line.rstrip('\\n')",
+            "[['name', 'age'], ['Ann', '30']]", "'a,b c,\"d,e\"\\r\\n'",
+            "It lets csv control the line endings, so text mode does not add an extra carriage return",
+            "if not dst.exists(): src.rename(dst)", "3");
+
     private static StarterTopic topic(String slug) {
         return StarterContent.TOPICS.stream()
                 .filter(t -> t.slug().equals(slug))
@@ -116,5 +125,74 @@ class ContentPythonTest {
             assertThat(t.titleRu()).isNotBlank();
             assertThat(t.descriptionRu()).isNotBlank();
         }
+    }
+
+    @Test
+    void shouldAddAutomationTopicAfterComprehensions() {
+        List<String> pythonSlugs = StarterContent.TOPICS.stream()
+                .filter(t -> "python".equals(t.course()))
+                .map(StarterTopic::slug)
+                .toList();
+
+        assertThat(pythonSlugs).containsSubsequence("python-comprehensions", AUTOMATION_SLUG);
+    }
+
+    @Test
+    void shouldHaveTwelveQuestionsWithTenChoiceAndTwoTranslateInAutomationTopic() {
+        List<StarterQuestion> questions = topic(AUTOMATION_SLUG).questions();
+
+        assertThat(questions).hasSize(12);
+        assertThat(questions).filteredOn(q -> q.type() == QuestionType.CHOICE).hasSize(10);
+        assertThat(questions).filteredOn(q -> q.type() == QuestionType.TRANSLATE).hasSize(2);
+    }
+
+    @Test
+    void shouldHaveValidChoiceQuestionsWithExplanationsInAutomationTopic() {
+        for (StarterQuestion q : topic(AUTOMATION_SLUG).questions()) {
+            assertThat(q.explanation()).as("explanation of %s", q.prompt()).isNotBlank();
+            assertThat(q.explanationRu()).as("explanationRu of %s", q.prompt()).isNotBlank();
+            if (q.type() != QuestionType.CHOICE) {
+                continue;
+            }
+            assertThat(q.promptRu()).as("promptRu of %s", q.prompt()).isNotBlank();
+            assertThat(q.options()).as("options of %s", q.prompt()).hasSizeBetween(3, 4);
+            assertThat(q.correctIndex()).as("correctIndex of %s", q.prompt())
+                    .isBetween(0, q.options().size() - 1);
+        }
+    }
+
+    @Test
+    void shouldPointCorrectIndexToTheExpectedOptionInAutomationTopic() {
+        List<StarterQuestion> choice = topic(AUTOMATION_SLUG).questions().stream()
+                .filter(q -> q.type() == QuestionType.CHOICE)
+                .toList();
+
+        assertThat(choice).hasSameSizeAs(AUTOMATION_CORRECT_OPTIONS);
+        for (int j = 0; j < choice.size(); j++) {
+            StarterQuestion q = choice.get(j);
+            String correct = q.options().get(q.correctIndex()).text();
+            assertThat(correct).as("correct option of %s", q.prompt()).isEqualTo(AUTOMATION_CORRECT_OPTIONS.get(j));
+        }
+    }
+
+    @Test
+    void shouldHaveDirectionAndAcceptedAnswersForAutomationTranslateQuestions() {
+        for (StarterQuestion q : topic(AUTOMATION_SLUG).questions()) {
+            if (q.type() != QuestionType.TRANSLATE) {
+                continue;
+            }
+            assertThat(q.direction()).as("direction of %s", q.prompt()).isNotNull();
+            assertThat(q.acceptedAnswers()).as("acceptedAnswers of %s", q.prompt()).hasSizeBetween(1, 5);
+            assertThat(q.acceptedAnswers()).doesNotContainNull();
+        }
+    }
+
+    @Test
+    void shouldHaveRussianTitleAndDescriptionForAutomationTopic() {
+        StarterTopic t = topic(AUTOMATION_SLUG);
+
+        assertThat(t.course()).isEqualTo("python");
+        assertThat(t.titleRu()).isNotBlank();
+        assertThat(t.descriptionRu()).isNotBlank();
     }
 }
