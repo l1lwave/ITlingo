@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type Session, type Topic, type TopicProgress } from '../api';
 import { useI18n, type Translate } from '../i18n';
@@ -10,16 +10,39 @@ type Props = { session: Session };
 
 type NodeState = 'done' | 'started' | 'new';
 
+// The ten English themes; their lesson slugs look like en-<theme>-NN (NN = 01..10).
+const THEMES = [
+  'memory',
+  'hardware',
+  'software',
+  'network',
+  'dev',
+  'cloud',
+  'security',
+  'database',
+  'mobile',
+  'support',
+] as const;
+type Theme = (typeof THEMES)[number];
+
 type PathNode = {
   slug: string;
   title: string;
   state: NodeState;
   correct: number;
   total: number;
+  theme: Theme | null;
 };
 
 // Horizontal offsets (px) from the centre line, cycled along the path; all fit a 360 px screen.
+// Offsets are indexed by lesson only: theme dividers are not nodes and do not move the zigzag.
 const OFFSETS = [0, 56, 80, 40, -40, -72, -40];
+
+// Theme of an English lesson slug, or null for other topics (e.g. en-basics) and other courses.
+function themeOf(slug: string): Theme | null {
+  const code = /^en-([a-z]+)-\d{2}$/.exec(slug)?.[1];
+  return THEMES.find((theme) => theme === code) ?? null;
+}
 
 // done: every question answered correctly at least once; started: some but not all; new otherwise.
 function nodeState(correct: number, total: number): NodeState {
@@ -35,7 +58,14 @@ function buildPath(topics: Topic[], progress: TopicProgress[]): PathNode[] {
     const item = bySlug.get(topic.slug);
     const correct = item?.correct ?? 0;
     const total = item?.total ?? 0;
-    return { slug: topic.slug, title: topic.title, state: nodeState(correct, total), correct, total };
+    return {
+      slug: topic.slug,
+      title: topic.title,
+      state: nodeState(correct, total),
+      correct,
+      total,
+      theme: themeOf(topic.slug),
+    };
   });
 }
 
@@ -104,17 +134,30 @@ export default function TopicsPage({ session }: Props) {
           )}
           <ol className="path-list">
             {nodes.map((node, index) => (
-              <PathRow
-                key={node.slug}
-                node={node}
-                offset={OFFSETS[index % OFFSETS.length]}
-                isCurrent={index === currentIndex}
-              />
+              <Fragment key={node.slug}>
+                {node.theme && node.theme !== nodes[index - 1]?.theme && <PathDivider theme={node.theme} />}
+                <PathRow
+                  node={node}
+                  offset={OFFSETS[index % OFFSETS.length]}
+                  isCurrent={index === currentIndex}
+                />
+              </Fragment>
             ))}
           </ol>
         </>
       )}
     </section>
+  );
+}
+
+// Section label between groups of lessons: a rule on both sides of the theme name. It is a list
+// item without a node index, so it does not change the zigzag.
+function PathDivider({ theme }: { theme: Theme }) {
+  const { t } = useI18n();
+  return (
+    <li className="path-divider" role="presentation">
+      <span className="path-divider-label">{t(`path.theme.${theme}` as const)}</span>
+    </li>
   );
 }
 
