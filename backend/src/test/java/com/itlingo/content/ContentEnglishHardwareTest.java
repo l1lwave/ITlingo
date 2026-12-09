@@ -54,6 +54,18 @@ class ContentEnglishHardwareTest {
     }
 
     @Test
+    void shouldKeepEveryAcceptedAnswerAtMostFourWordsSoThatOneWrongWordFails() {
+        // With 80 % as the pass score, a five-word answer would accept a sentence with one wrong word.
+        ContentEnglishHardware.TOPICS.forEach(topic -> topic.questions().stream()
+                .filter(q -> q.type() == QuestionType.TRANSLATE || q.type() == QuestionType.WORD_BANK
+                        || q.type() == QuestionType.TRANSCRIBE)
+                .forEach(q -> q.acceptedAnswers().forEach(answer ->
+                        assertThat(AnswerGrader.words(answer))
+                                .as("accepted answer \"%s\" of %s in %s", answer, q.prompt(), topic.slug())
+                                .hasSizeLessThanOrEqualTo(4))));
+    }
+
+    @Test
     void shouldHaveNonBlankExplanationsInEnglishAndRussianForEveryQuestion() {
         ContentEnglishHardware.TOPICS.forEach(topic -> topic.questions().forEach(q -> {
             assertThat(q.explanation()).as("explanation of %s in %s", q.prompt(), topic.slug()).isNotBlank();
