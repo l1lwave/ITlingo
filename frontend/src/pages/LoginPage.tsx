@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import '@fontsource-variable/inter';
 import '../components/login/login.css';
-import type { Session } from '../api';
+import { api, type Session } from '../api';
 import { LanguageSwitch, useI18n, type MessageKey } from '../i18n';
 import AuroraBackground from '../components/login/AuroraBackground';
 import EmailForm from '../components/login/EmailForm';
 import LoginOptions from '../components/login/LoginOptions';
 import { ItlingoLogo } from '../components/login/LoginIcons';
-import { readLastLoginMethod } from '../components/login/loginStorage';
+import { readLastLoginMethod, saveLastLoginMethod } from '../components/login/loginStorage';
+import {
+  GoogleSignInCancelled,
+  googleSignInEnabled,
+  requestGoogleIdToken,
+} from '../components/login/googleIdentity';
 import LoginHero from '../components/login/LoginHero';
 import type { EmailMode } from '../components/login/emailFormRules';
 import { useThemeColor } from '../components/login/useThemeColor';
@@ -17,9 +22,6 @@ type Props = { onLogin: (session: Session) => void };
 const TOAST_MS = 2200;
 // Matches the panel slide-in in login.css, so focus lands after the email panel is in place.
 const SLIDE_IN_MS = 320;
-const PROVIDER_TOASTS = {
-  google: 'login.comingSoonGoogle',
-} as const satisfies Record<'google', MessageKey>;
 
 export default function LoginPage({ onLogin }: Props) {
   const { t } = useI18n();
@@ -28,6 +30,7 @@ export default function LoginPage({ onLogin }: Props) {
   // The toast keeps a key, not text, so it follows a language switch while visible.
   const [toast, setToast] = useState<{ key: MessageKey | null; visible: boolean }>({ key: null, visible: false });
   const [lastMethod] = useState(readLastLoginMethod);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const emailButtonRef = useRef<HTMLButtonElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   // Where focus goes after the next panel switch has been rendered.
@@ -41,6 +44,22 @@ export default function LoginPage({ onLogin }: Props) {
     setToast({ key, visible: true });
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast({ key, visible: false }), TOAST_MS);
+  };
+
+  // Google returns an ID token to the page; the backend verifies it and answers like email login.
+  const signInWithGoogle = async () => {
+    if (googleBusy) return;
+    setGoogleBusy(true);
+    try {
+      const idToken = await requestGoogleIdToken();
+      const session = await api.googleSignIn(idToken);
+      saveLastLoginMethod('google');
+      onLogin(session);
+    } catch (err) {
+      if (!(err instanceof GoogleSignInCancelled)) showToast('login.googleFailed');
+    } finally {
+      setGoogleBusy(false);
+    }
   };
 
   const openEmail = () => {
@@ -125,8 +144,10 @@ export default function LoginPage({ onLogin }: Props) {
             <LoginOptions
               hidden={emailOpen}
               lastMethod={lastMethod}
+              googleEnabled={googleSignInEnabled}
+              googleBusy={googleBusy}
               emailButtonRef={emailButtonRef}
-              onProvider={(provider) => showToast(PROVIDER_TOASTS[provider])}
+              onProvider={() => void signInWithGoogle()}
               onEmail={openEmail}
             />
             <EmailForm
