@@ -48,6 +48,24 @@ class ContentEnglishTest {
                 }));
     }
 
+    @Test
+    void shouldHaveNonBlankExplanationsInEnglishAndRussianForEveryQuestion() {
+        ContentEnglish.TOPICS.forEach(topic -> topic.questions().forEach(q -> {
+            assertThat(q.explanation()).as("explanation of %s", q.prompt()).isNotBlank();
+            assertThat(q.explanationRu()).as("explanationRu of %s", q.prompt()).isNotBlank();
+        }));
+    }
+
+    @Test
+    void shouldHaveNonEmptyAcceptedAnswersForEveryTranslateAndWordBankQuestion() {
+        ContentEnglish.TOPICS.forEach(topic -> topic.questions().stream()
+                .filter(q -> q.type() == QuestionType.TRANSLATE || q.type() == QuestionType.WORD_BANK)
+                .forEach(q -> assertThat(q.acceptedAnswers())
+                        .as("acceptedAnswers of %s in %s", q.prompt(), topic.slug())
+                        .isNotEmpty()
+                        .allSatisfy(answer -> assertThat(answer).isNotBlank())));
+    }
+
     private static StarterTopic topicBySlug(List<StarterTopic> topics, String slug) {
         return topics.stream().filter(t -> t.slug().equals(slug)).findFirst().orElseThrow();
     }
