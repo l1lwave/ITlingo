@@ -20,7 +20,8 @@ class ContentEnglishTest {
 
         assertThat(all).containsSubsequence(english.toArray(new StarterTopic[0]));
         assertThat(english).extracting(StarterTopic::slug)
-                .containsExactly("en-basics", "en-tenses", "en-modals");
+                .containsExactly("en-basics", "en-tenses", "en-modals", "en-work-talk", "en-conditionals",
+                        "en-interview-stories", "en-listening-hard");
         assertThat(english).allSatisfy(topic -> assertThat(topic.course()).isEqualTo("english-it"));
     }
 
@@ -64,6 +65,54 @@ class ContentEnglishTest {
                         .as("acceptedAnswers of %s in %s", q.prompt(), topic.slug())
                         .isNotEmpty()
                         .allSatisfy(answer -> assertThat(answer).isNotBlank())));
+    }
+
+    @Test
+    void shouldHaveTheExpectedTypesInEachAdvancedTopic() {
+        List<StarterTopic> english = ContentEnglish.TOPICS;
+
+        assertThat(countByType(topicBySlug(english, "en-work-talk")))
+                .isEqualTo(Map.of(QuestionType.CHOICE, 5, QuestionType.TRANSLATE, 4, QuestionType.WORD_BANK, 1));
+        assertThat(countByType(topicBySlug(english, "en-conditionals")))
+                .isEqualTo(Map.of(QuestionType.CHOICE, 7, QuestionType.TRANSLATE, 2, QuestionType.MATCH, 1));
+        assertThat(countByType(topicBySlug(english, "en-interview-stories")))
+                .isEqualTo(Map.of(QuestionType.CHOICE, 6, QuestionType.TRANSLATE, 3, QuestionType.TRANSCRIBE, 1));
+        assertThat(countByType(topicBySlug(english, "en-listening-hard")))
+                .isEqualTo(Map.of(QuestionType.CHOICE, 5, QuestionType.LISTEN, 3, QuestionType.TRANSCRIBE, 1,
+                        QuestionType.MATCH, 1));
+    }
+
+    @Test
+    void shouldGiveTheThreeListeningQuestionsOfTheAdvancedPassageTheSameAudioText() {
+        StarterTopic listening = topicBySlug(ContentEnglish.TOPICS, "en-listening-hard");
+        List<StarterQuestion> listen = listening.questions().stream()
+                .filter(q -> q.type() == QuestionType.LISTEN)
+                .toList();
+
+        assertThat(listen).hasSize(3);
+        String passage = listen.get(0).audioText();
+        assertThat(listen).allSatisfy(q -> assertThat(q.audioText()).isEqualTo(passage));
+        // About 70 words of plain English; the bounds leave room for small edits.
+        int words = passage.trim().split("\\s+").length;
+        assertThat(words).isBetween(60, 80);
+    }
+
+    @Test
+    void shouldHaveUniqueSlugsForEveryEnglishTopicAmongAllStarterTopics() {
+        List<String> allSlugs = StarterContent.TOPICS.stream().map(StarterTopic::slug).toList();
+        List<String> englishSlugs = ContentEnglish.TOPICS.stream().map(StarterTopic::slug).toList();
+
+        assertThat(allSlugs).doesNotHaveDuplicates();
+        assertThat(englishSlugs).doesNotHaveDuplicates();
+        assertThat(englishSlugs).allSatisfy(slug -> assertThat(slug).matches("[a-z0-9]+(-[a-z0-9]+)*"));
+    }
+
+    @Test
+    void shouldHaveNonBlankDescriptionsForEveryEnglishTopic() {
+        ContentEnglish.TOPICS.forEach(topic -> {
+            assertThat(topic.description()).as("description of %s", topic.slug()).isNotBlank();
+            assertThat(topic.descriptionRu()).as("descriptionRu of %s", topic.slug()).isNotBlank();
+        });
     }
 
     private static StarterTopic topicBySlug(List<StarterTopic> topics, String slug) {
