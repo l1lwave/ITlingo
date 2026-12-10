@@ -31,6 +31,9 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 // no request reaches Google.
 class GoogleLoginSuccessHandlerTest {
 
+    // Non-default origin: proves the target comes from app.frontend-url and is not hardcoded.
+    private static final String FRONTEND = "https://app.example.test:8443";
+    private static final String FAILURE = FRONTEND + "/login?error=google";
     private static final String EMAIL = "ada@example.com";
     private static final AuthResponse SESSION = new AuthResponse("app-jwt", "u-1", "Ada Lovelace", EMAIL);
 
@@ -45,7 +48,7 @@ class GoogleLoginSuccessHandlerTest {
     void setUp() {
         authService = mock(AuthService.class);
         codeStore = new GoogleLoginCodeStore();
-        handler = new GoogleLoginSuccessHandler(authService, codeStore);
+        handler = new GoogleLoginSuccessHandler(authService, codeStore, new FrontendOrigin(FRONTEND));
         request = new MockHttpServletRequest("GET", "/api/auth/oauth2/callback/google");
         session = new MockHttpSession();
         request.setSession(session);
@@ -73,8 +76,8 @@ class GoogleLoginSuccessHandlerTest {
         handler.onAuthenticationSuccess(request, response, oidc(verified()));
 
         String redirect = response.getRedirectedUrl();
-        assertThat(redirect).startsWith("/login?code=").doesNotContain("app-jwt");
-        String code = redirect.substring("/login?code=".length());
+        assertThat(redirect).startsWith(FRONTEND + "/login?code=").doesNotContain("app-jwt");
+        String code = redirect.substring((FRONTEND + "/login?code=").length());
         assertThat(codeStore.redeem(code)).contains(SESSION);
         assertThat(session.isInvalid()).isTrue();
         assertThat(response.getHeader("Referrer-Policy")).isEqualTo("no-referrer");
@@ -85,7 +88,7 @@ class GoogleLoginSuccessHandlerTest {
         handler.onAuthenticationSuccess(request, response,
                 oidc(Map.of("email", EMAIL, "email_verified", false)));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google");
+        assertThat(response.getRedirectedUrl()).isEqualTo(FAILURE);
         verify(authService, never()).googleSignIn(any());
     }
 
@@ -93,7 +96,7 @@ class GoogleLoginSuccessHandlerTest {
     void missingEmailVerifiedClaimIsRefused() throws Exception {
         handler.onAuthenticationSuccess(request, response, oidc(Map.of("email", EMAIL)));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google");
+        assertThat(response.getRedirectedUrl()).isEqualTo(FAILURE);
         verify(authService, never()).googleSignIn(any());
     }
 
@@ -101,7 +104,7 @@ class GoogleLoginSuccessHandlerTest {
     void missingEmailIsRefused() throws Exception {
         handler.onAuthenticationSuccess(request, response, oidc(Map.of("email_verified", true)));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google");
+        assertThat(response.getRedirectedUrl()).isEqualTo(FAILURE);
         verify(authService, never()).googleSignIn(any());
     }
 
@@ -109,7 +112,7 @@ class GoogleLoginSuccessHandlerTest {
     void nonOidcPrincipalIsRefused() throws Exception {
         handler.onAuthenticationSuccess(request, response, new TestingAuthenticationToken("someone", null));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google");
+        assertThat(response.getRedirectedUrl()).isEqualTo(FAILURE);
         verify(authService, never()).googleSignIn(any());
     }
 
@@ -120,7 +123,7 @@ class GoogleLoginSuccessHandlerTest {
 
         handler.onAuthenticationSuccess(request, response, oidc(verified()));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google");
+        assertThat(response.getRedirectedUrl()).isEqualTo(FAILURE);
         assertThat(codeStore.pendingCount()).isZero();
     }
 
@@ -130,7 +133,7 @@ class GoogleLoginSuccessHandlerTest {
 
         handler.onAuthenticationSuccess(request, response, oidc(verified()));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google");
+        assertThat(response.getRedirectedUrl()).isEqualTo(FAILURE);
     }
 
     @Test

@@ -20,23 +20,29 @@ import org.springframework.stereotype.Component;
 /**
  * Runs after Spring Security has completed the Google authorisation code flow and validated the ID token
  * (signature, issuer, audience, expiry, nonce). Applies the account rules, issues the app JWT and hands it to
- * the frontend through a one-time code (ADR 0010): {@code /login?code=...}. The JWT itself never appears in
- * a URL. Anything that is not a verified Google identity ends at {@code /login?error=google}.
+ * the frontend through a one-time code (ADR 0010): {@code <app.frontend-url>/login?code=...}. The JWT itself
+ * never appears in a URL. Anything that is not a verified Google identity ends at
+ * {@code <app.frontend-url>/login?error=google}. Redirects are absolute (G2): a relative one would resolve
+ * against the backend host of the callback request instead of the SPA.
  */
 @Component
 public class GoogleLoginSuccessHandler implements AuthenticationSuccessHandler {
 
-    public static final String SUCCESS_REDIRECT_PREFIX = "/login?code=";
+    /** Query prefix of the success redirect; the one-time code follows it. */
+    public static final String SUCCESS_QUERY_PREFIX = "code=";
 
     private static final Logger log = LoggerFactory.getLogger(GoogleLoginSuccessHandler.class);
 
     private final AuthService authService;
     private final GoogleLoginCodeStore codeStore;
+    private final FrontendOrigin frontend;
     private final RedirectStrategy redirectStrategy = new DefaultRedirectStrategy();
 
-    public GoogleLoginSuccessHandler(AuthService authService, GoogleLoginCodeStore codeStore) {
+    public GoogleLoginSuccessHandler(AuthService authService, GoogleLoginCodeStore codeStore,
+                                     FrontendOrigin frontend) {
         this.authService = authService;
         this.codeStore = codeStore;
+        this.frontend = frontend;
     }
 
     @Override
@@ -45,23 +51,24 @@ public class GoogleLoginSuccessHandler implements AuthenticationSuccessHandler {
         GoogleLoginFailureHandler.endSession(request);
         // Neither Google's callback query nor our one-time code should travel on as a Referer.
         response.setHeader("Referrer-Policy", "no-referrer");
+        String failure = frontend.loginUrl(GoogleLoginFailureHandler.FAILURE_QUERY);
         Optional<GoogleIdentity> identity = verifiedIdentity(authentication);
         if (identity.isEmpty()) {
             log.info("Google sign-in refused: no verified email");
-            redirectStrategy.sendRedirect(request, response, GoogleLoginFailureHandler.FAILURE_REDIRECT);
+            redirectStrategy.sendRedirect(request, response, failure);
             return;
         }
         String target;
         try {
             AuthResponse session = authService.googleSignIn(identity.get());
-            target = SUCCESS_REDIRECT_PREFIX + codeStore.issue(session);
+            target = frontend.loginUrl(SUCCESS_QUERY_PREFIX + codeStore.issue(session));
         } catch (AccountConflictException e) {
             log.info("Google sign-in refused: the email belongs to a password account");
-            target = GoogleLoginFailureHandler.FAILURE_REDIRECT;
+            target = failure;
         } catch (RuntimeException e) {
             // Class name only: messages may contain user data.
             log.warn("Google sign-in failed after the callback: {}", e.getClass().getSimpleName());
-            target = GoogleLoginFailureHandler.FAILURE_REDIRECT;
+            target = failure;
         }
         redirectStrategy.sendRedirect(request, response, target);
     }

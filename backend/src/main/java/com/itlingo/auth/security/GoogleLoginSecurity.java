@@ -46,14 +46,16 @@ public class GoogleLoginSecurity {
     /** Null when Google sign-in is not configured. */
     private final ClientRegistration registration;
     private final GoogleLoginSuccessHandler successHandler;
-    private final GoogleLoginFailureHandler failureHandler = new GoogleLoginFailureHandler();
+    private final GoogleLoginFailureHandler failureHandler;
 
     public GoogleLoginSecurity(@Value("${google.client-id:}") String clientId,
                                @Value("${google.client-secret:}") String clientSecret,
                                @Value("${google.redirect-uri:}") String redirectUri,
                                @Value("${google.scope:openid,email,profile}") String scope,
-                               GoogleLoginSuccessHandler successHandler) {
+                               GoogleLoginSuccessHandler successHandler,
+                               FrontendOrigin frontend) {
         this.successHandler = successHandler;
+        this.failureHandler = new GoogleLoginFailureHandler(frontend);
         this.registration = isBlank(clientId) || isBlank(clientSecret) || isBlank(redirectUri)
                 ? null
                 : CommonOAuth2Provider.GOOGLE.getBuilder(REGISTRATION_ID)
