@@ -6,15 +6,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.itlingo.auth.dto.AuthResponse;
-import com.itlingo.auth.exception.GoogleSignInUnavailableException;
+import com.itlingo.auth.dto.GoogleIdentity;
+import com.itlingo.auth.dto.LoginRequest;
+import com.itlingo.auth.exception.AccountConflictException;
 import com.itlingo.auth.model.User;
 import com.itlingo.auth.repository.UserRepository;
-import com.itlingo.auth.security.GoogleTokenVerifier;
-import com.itlingo.auth.security.GoogleTokenVerifier.GoogleIdentity;
+import com.itlingo.auth.security.GoogleLoginCodeStore;
 import com.itlingo.auth.security.JwtUtil;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,15 +26,16 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+// Account rules for Google sign-in (ADR 0009 decision 3, kept by ADR 0010) and the one-time code exchange.
 class AuthServiceGoogleSignInTest {
 
-    private static final String TOKEN = "google-id-token";
     private static final String EMAIL = "ada@example.com";
+    private static final String GOOGLE_HASH = AuthService.GOOGLE_ACCOUNT_MARKER + "bcrypt-hash";
 
     private UserRepository userRepository;
     private PasswordEncoder passwordEncoder;
     private JwtUtil jwtUtil;
-    private GoogleTokenVerifier googleTokenVerifier;
+    private GoogleLoginCodeStore codeStore;
     private AuthService authService;
 
     @BeforeEach
@@ -40,50 +43,61 @@ class AuthServiceGoogleSignInTest {
         userRepository = mock(UserRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         jwtUtil = mock(JwtUtil.class);
-        googleTokenVerifier = mock(GoogleTokenVerifier.class);
-        authService = new AuthService(userRepository, passwordEncoder, jwtUtil, googleTokenVerifier);
-        when(googleTokenVerifier.isConfigured()).thenReturn(true);
+        codeStore = new GoogleLoginCodeStore();
+        authService = new AuthService(userRepository, passwordEncoder, jwtUtil, codeStore);
         when(jwtUtil.generateToken(anyString(), anyString())).thenReturn("app-jwt");
     }
 
-    private static User user(String id, String name, String email) {
+    private static User user(String id, String name, String email, String password) {
         User user = new User();
         user.setId(id);
         user.setName(name);
         user.setEmail(email);
-        user.setPassword("hash");
+        user.setPassword(password);
         return user;
     }
 
-    @Test
-    void existingUserIsSignedInWithoutChanges() {
-        when(googleTokenVerifier.verify(TOKEN)).thenReturn(Optional.of(new GoogleIdentity(EMAIL, "Ada G")));
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user("u-1", "Ada", EMAIL)));
+    private void saveAssignsId(String id) {
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User saved = inv.getArgument(0);
+            saved.setId(id);
+            return saved;
+        });
+    }
 
-        AuthResponse response = authService.googleSignIn(TOKEN);
+    @Test
+    void existingGoogleAccountIsSignedInWithoutChanges() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user("u-1", "Ada", EMAIL, GOOGLE_HASH)));
+
+        AuthResponse response = authService.googleSignIn(new GoogleIdentity(EMAIL, "Ada G"));
 
         assertThat(response).isEqualTo(new AuthResponse("app-jwt", "u-1", "Ada", EMAIL));
         verify(userRepository, never()).save(any());
     }
 
     @Test
-    void newUserIsCreatedWithTokenNameAndRandomPasswordHash() {
-        when(googleTokenVerifier.verify(TOKEN)).thenReturn(Optional.of(new GoogleIdentity(EMAIL, "Ada Lovelace")));
+    void passwordAccountWithSameEmailIsNotLinked() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user("u-1", "Ada", EMAIL, "$2a$10$bcrypt")));
+
+        assertThatThrownBy(() -> authService.googleSignIn(new GoogleIdentity(EMAIL, "Ada")))
+                .isInstanceOf(AccountConflictException.class)
+                .hasMessage(AccountConflictException.PASSWORD_ACCOUNT_EXISTS);
+        verify(jwtUtil, never()).generateToken(anyString(), anyString());
+    }
+
+    @Test
+    void newUserIsCreatedWithMarkerAndRandomPasswordHash() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(passwordEncoder.encode(anyString())).thenReturn("bcrypt-hash");
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
-            User saved = inv.getArgument(0);
-            saved.setId("u-new");
-            return saved;
-        });
+        saveAssignsId("u-new");
 
-        AuthResponse response = authService.googleSignIn(TOKEN);
+        AuthResponse response = authService.googleSignIn(new GoogleIdentity(EMAIL, "Ada Lovelace"));
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(captor.capture());
         assertThat(captor.getValue().getName()).isEqualTo("Ada Lovelace");
         assertThat(captor.getValue().getEmail()).isEqualTo(EMAIL);
-        assertThat(captor.getValue().getPassword()).isEqualTo("bcrypt-hash");
+        assertThat(captor.getValue().getPassword()).isEqualTo(GOOGLE_HASH);
         assertThat(response).isEqualTo(new AuthResponse("app-jwt", "u-new", "Ada Lovelace", EMAIL));
 
         // The raw random secret is long and never a guessable constant.
@@ -94,77 +108,91 @@ class AuthServiceGoogleSignInTest {
 
     @Test
     void randomSecretDiffersBetweenAccounts() {
-        when(googleTokenVerifier.verify(anyString()))
-                .thenReturn(Optional.of(new GoogleIdentity("a@example.com", "A")))
-                .thenReturn(Optional.of(new GoogleIdentity("b@example.com", "B")));
         when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
         when(passwordEncoder.encode(anyString())).thenReturn("hash");
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
-            User saved = inv.getArgument(0);
-            saved.setId("id-" + saved.getEmail());
-            return saved;
-        });
+        saveAssignsId("id");
 
-        authService.googleSignIn("t1");
-        authService.googleSignIn("t2");
+        authService.googleSignIn(new GoogleIdentity("a@example.com", "A"));
+        authService.googleSignIn(new GoogleIdentity("b@example.com", "B"));
 
         ArgumentCaptor<String> secrets = ArgumentCaptor.forClass(String.class);
-        verify(passwordEncoder, org.mockito.Mockito.times(2)).encode(secrets.capture());
+        verify(passwordEncoder, times(2)).encode(secrets.capture());
         assertThat(secrets.getAllValues().get(0)).isNotEqualTo(secrets.getAllValues().get(1));
     }
 
     @Test
     void missingNameFallsBackToEmailLocalPart() {
-        when(googleTokenVerifier.verify(TOKEN)).thenReturn(Optional.of(new GoogleIdentity(EMAIL, null)));
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(passwordEncoder.encode(anyString())).thenReturn("hash");
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
-            User saved = inv.getArgument(0);
-            saved.setId("u-new");
-            return saved;
-        });
+        saveAssignsId("u-new");
 
-        assertThat(authService.googleSignIn(TOKEN).name()).isEqualTo("ada");
+        assertThat(authService.googleSignIn(new GoogleIdentity(EMAIL, null)).name()).isEqualTo("ada");
     }
 
     @Test
     void longNameIsTruncatedToColumnLength() {
-        when(googleTokenVerifier.verify(TOKEN)).thenReturn(Optional.of(new GoogleIdentity(EMAIL, "x".repeat(150))));
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(passwordEncoder.encode(anyString())).thenReturn("hash");
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        saveAssignsId("u-new");
 
-        assertThat(authService.googleSignIn(TOKEN).name()).hasSize(100);
+        assertThat(authService.googleSignIn(new GoogleIdentity(EMAIL, "x".repeat(150))).name()).hasSize(100);
     }
 
     @Test
-    void concurrentFirstSignInFallsBackToExistingRow() {
-        when(googleTokenVerifier.verify(TOKEN)).thenReturn(Optional.of(new GoogleIdentity(EMAIL, "Ada")));
+    void concurrentFirstSignInFallsBackToTheWinningGoogleRow() {
         when(userRepository.findByEmail(EMAIL))
                 .thenReturn(Optional.empty())
-                .thenReturn(Optional.of(user("u-winner", "Ada", EMAIL)));
+                .thenReturn(Optional.of(user("u-winner", "Ada", EMAIL, GOOGLE_HASH)));
         when(passwordEncoder.encode(anyString())).thenReturn("hash");
         when(userRepository.save(any(User.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
 
-        assertThat(authService.googleSignIn(TOKEN).userId()).isEqualTo("u-winner");
+        assertThat(authService.googleSignIn(new GoogleIdentity(EMAIL, "Ada")).userId()).isEqualTo("u-winner");
     }
 
     @Test
-    void invalidTokenGivesGenericBadCredentials() {
-        when(googleTokenVerifier.verify(TOKEN)).thenReturn(Optional.empty());
+    void concurrentPasswordRegistrationWinsAndIsNotLinked() {
+        when(userRepository.findByEmail(EMAIL))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(user("u-pw", "Ada", EMAIL, "$2a$10$bcrypt")));
+        when(passwordEncoder.encode(anyString())).thenReturn("hash");
+        when(userRepository.save(any(User.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
 
-        assertThatThrownBy(() -> authService.googleSignIn(TOKEN))
-                .isInstanceOf(BadCredentialsException.class)
-                .hasMessage("Invalid Google sign-in");
+        assertThatThrownBy(() -> authService.googleSignIn(new GoogleIdentity(EMAIL, "Ada")))
+                .isInstanceOf(AccountConflictException.class);
+    }
+
+    @Test
+    void blankIdentityIsRejectedBeforeAnyLookup() {
+        assertThatThrownBy(() -> authService.googleSignIn(new GoogleIdentity(" ", "Ada")))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> authService.googleSignIn(null)).isInstanceOf(BadCredentialsException.class);
         verify(userRepository, never()).findByEmail(anyString());
     }
 
     @Test
-    void notConfiguredGivesUnavailable() {
-        when(googleTokenVerifier.isConfigured()).thenReturn(false);
+    void passwordLoginNeverSucceedsForGoogleAccount() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user("u-1", "Ada", EMAIL, GOOGLE_HASH)));
+        when(passwordEncoder.matches(anyString(), anyString())).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.googleSignIn(TOKEN))
-                .isInstanceOf(GoogleSignInUnavailableException.class);
-        verify(googleTokenVerifier, never()).verify(anyString());
+        assertThatThrownBy(() -> authService.login(new LoginRequest(EMAIL, "anything")))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Invalid credentials");
+    }
+
+    @Test
+    void exchangeReturnsTheStoredSessionOnce() {
+        AuthResponse stored = new AuthResponse("app-jwt", "u-1", "Ada", EMAIL);
+        String code = codeStore.issue(stored);
+
+        assertThat(authService.exchangeGoogleCode(code)).isEqualTo(stored);
+        assertThatThrownBy(() -> authService.exchangeGoogleCode(code))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Invalid or expired sign-in code");
+    }
+
+    @Test
+    void exchangeRejectsUnknownCode() {
+        assertThatThrownBy(() -> authService.exchangeGoogleCode("unknown"))
+                .isInstanceOf(BadCredentialsException.class);
     }
 }

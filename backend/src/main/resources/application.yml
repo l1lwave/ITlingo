@@ -21,10 +21,17 @@ jwt:
   secret: ${JWT_SECRET:changeme-local-dev-jwt-secret-do-not-use-in-production}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
-# OAuth Client ID of the Google "Web application" client (not a secret; ADR 0009).
-# Empty disables POST /api/auth/google (503).
+# Google sign-in, server-side OAuth2/OIDC redirect flow (ADR 0010). Built in GoogleLoginSecurity instead
+# of spring.security.oauth2.client.registration.google, because Spring Boot refuses to start with an empty
+# client ID there. If GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is empty, Google sign-in is off and
+# GET /api/auth/oauth2/google answers 503. Start URL: /api/auth/oauth2/google.
 google:
   client-id: ${GOOGLE_CLIENT_ID:}
+  # Secret: only from the environment, never in a tracked file, never logged.
+  client-secret: ${GOOGLE_CLIENT_SECRET:}
+  # Must be listed exactly in the OAuth client's authorised redirect URIs (ADR 0010 decision 3).
+  redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:5173/api/auth/oauth2/callback/google}
+  scope: openid,email,profile
 
 cors:
   allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:5173}

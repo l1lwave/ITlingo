@@ -35,8 +35,10 @@ links, and Google never runs a script on our page. The owner has to create a cli
    The secret is never printed, logged or put in a test fixture; tests mock the provider.
 5. **Account rules.** Unchanged from ADR 0009 decision 3: the user is found by the verified email
    (`email_verified` must be true) or created with an unknown password hash. The success handler issues the
-   same JWT as password login and returns the user to the app (the frontend reads the token from the
-   redirect fragment or a short-lived one-time code, see the senior-dev brief; no token in the URL query).
+   same JWT as password login and returns the user to the app through a short-lived one-time code: the JWT
+   is stored on the server for at most 60 seconds, the browser is redirected to `/login?code=<random>`, and
+   the frontend trades the code once for the usual auth response with `POST /api/auth/google/exchange`
+   (public). The JWT never appears in a URL (neither query nor fragment).
 6. **Security.** `state` and PKCE are used by Spring Security by default; keep them on. Failed or cancelled
    sign-ins redirect to `/login?error=google` with no details. Login rate limiting from S1 applies to
    `/api/auth/oauth2/**` as well.
@@ -57,3 +59,8 @@ links, and Google never runs a script on our page. The owner has to create a cli
 - Ops, owner: in Google Cloud, `Web client 2` gets the redirect URI from decision 3 and a client secret is
   created and copied into the local environment as `GOOGLE_CLIENT_SECRET`. The secret is not sent in chat.
 - Until the owner creates the secret, Google sign-in stays disabled (503), and password login works.
+- Note (G1): the one-time code lives in memory of one backend instance (60 s, single use, at most 10 000
+  pending). Several instances would need sticky sessions or a shared store. The OAuth2 authorization
+  request (state, nonce, PKCE verifier) is kept in the HTTP session between the start and the callback;
+  the session is invalidated right after the callback. Spring Security 6.2 adds PKCE only for public
+  clients, so it is switched on explicitly for this confidential client.
