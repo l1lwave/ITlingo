@@ -1,5 +1,6 @@
 import type { TranslationDirection } from '../../api';
 import { useI18n } from '../../i18n';
+import TappableText from '../TappableText';
 import { Byte, type ByteMood } from '../mascot';
 import './exercise.css';
 
@@ -43,7 +44,9 @@ export default function WordBankExercise({ prompt, direction, bank, placed, lock
       </p>
       <div className="quiz-prompt-row">
         <Byte mood={mood} size={70} className="quiz-byte" />
-        <h1 className="quiz-prompt exercise-source" lang={toEnglish ? 'ru' : 'en'}>{prompt}</h1>
+        <h1 className="quiz-prompt exercise-source" lang={toEnglish ? 'ru' : 'en'}>
+          <TappableText text={prompt} />
+        </h1>
       </div>
 
       <div className="exercise-wb-answer-row">

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { questionType } from '../../hooks/lessonHelpers';
 import type { LessonSession } from '../../hooks/useLessonSession';
 import { useI18n } from '../../i18n';
+import TappableText from '../TappableText';
 import ListenExercise from '../exercise/ListenExercise';
 import MatchExercise from '../exercise/MatchExercise';
 import TranscribeExercise from '../exercise/TranscribeExercise';
@@ -141,7 +142,9 @@ export default function LessonView({ lesson, closeTo, plainText, completeTitle, 
           <p className="quiz-label">{t('quiz.question')}</p>
           <div className="quiz-prompt-row">
             <Byte mood={mood} size={70} className="quiz-byte" />
-            <h1 className="quiz-prompt">{current.prompt}</h1>
+            <h1 className="quiz-prompt">
+              <TappableText text={current.prompt} />
+            </h1>
           </div>
 
           <QuizOptions

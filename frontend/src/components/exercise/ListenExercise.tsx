@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnswerResult } from '../../api';
 import { useI18n } from '../../i18n';
+import TappableText from '../TappableText';
 import QuizOptions from '../lesson/QuizOptions';
 import { Byte, type ByteMood } from '../mascot';
 import { ReplayIcon, SpeakerIcon } from './ExerciseIcons';
@@ -75,12 +76,16 @@ export default function ListenExercise({ prompt, audioText, options, selected, r
           </div>
         </div>
       ) : (
-        <p className="exercise-passage" lang="en">{audioText}</p>
+        <p className="exercise-passage" lang="en">
+          <TappableText text={audioText} />
+        </p>
       )}
 
       <div className="quiz-prompt-row">
         <Byte mood={mood} size={70} className="quiz-byte" />
-        <h1 className="quiz-prompt">{prompt}</h1>
+        <h1 className="quiz-prompt">
+          <TappableText text={prompt} />
+        </h1>
       </div>
 
       <QuizOptions options={options} selected={selected} result={result} plainText={plainText} onSelect={onSelect} />
@@ -88,7 +93,9 @@ export default function ListenExercise({ prompt, audioText, options, selected, r
       {available && result && (
         <details className="exercise-transcript">
           <summary>{t('exercise.transcript')}</summary>
-          <p lang="en">{audioText}</p>
+          <p lang="en">
+            <TappableText text={audioText} />
+          </p>
         </details>
       )}
     </>

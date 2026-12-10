@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { MAX_ANSWER_LENGTH } from '../../api';
 import { useI18n } from '../../i18n';
+import TappableText from '../TappableText';
 import { Byte, type ByteMood } from '../mascot';
 import { SpeakerIcon } from './ExerciseIcons';
 import { SLOW_RATE, speak, speechAvailable, stopSpeech } from './speech';
@@ -71,7 +72,9 @@ export default function TranscribeExercise({ prompt, audioText, text, readOnly, 
       <div className="quiz-prompt-row">
         <Byte mood={mood} size={70} className="quiz-byte" />
         {/* The backend prompt ("Type what you hear") also labels the answer field. */}
-        <h1 className="quiz-prompt" id={labelId}>{prompt}</h1>
+        <h1 className="quiz-prompt" id={labelId}>
+          <TappableText text={prompt} />
+        </h1>
       </div>
 
       {available ? (
@@ -110,7 +113,9 @@ export default function TranscribeExercise({ prompt, audioText, text, readOnly, 
       {checked && (
         <details className="exercise-transcript">
           <summary>{t('exercise.transcript')}</summary>
-          <p lang="en">{audioText}</p>
+          <p lang="en">
+            <TappableText text={audioText} />
+          </p>
         </details>
       )}
     </>

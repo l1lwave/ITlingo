@@ -1,4 +1,5 @@
 import type { AnswerResult } from '../../api';
+import TappableText from '../TappableText';
 import { CheckIcon, XIcon } from '../mascot';
 
 type Props = {
@@ -12,7 +13,12 @@ type Props = {
 };
 
 // Option cards of the quiz (mock screen 2). Pure presentation.
+// The option text is a TappableText (F3): tapping a word shows its translation and stops the
+// click there, so it never selects the option. After checking, the options are locked with
+// aria-disabled instead of the disabled attribute: browsers swallow clicks on the children of a
+// disabled button, which would make the words untappable after answering.
 export default function QuizOptions({ options, selected, result, plainText, onSelect }: Props) {
+  const locked = result !== null;
   return (
     <ul className="quiz-options">
       {options.map((opt, i) => {
@@ -35,12 +41,16 @@ export default function QuizOptions({ options, selected, result, plainText, onSe
             <button
               type="button"
               className={classes}
-              disabled={result !== null}
+              aria-disabled={locked}
               aria-pressed={selected === i}
-              onClick={() => onSelect(i)}
+              onClick={() => {
+                if (!locked) onSelect(i);
+              }}
             >
               <span className="quiz-option-mark" aria-hidden="true">{mark}</span>
-              <span className="quiz-option-text">{opt}</span>
+              <span className="quiz-option-text">
+                <TappableText text={opt} nested />
+              </span>
             </button>
           </li>
         );

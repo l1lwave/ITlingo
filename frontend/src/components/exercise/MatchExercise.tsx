@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { IndexPair } from '../../api';
 import { useI18n } from '../../i18n';
+import TappableText from '../TappableText';
 import { Byte, type ByteMood } from '../mascot';
 import './exercise.css';
 
@@ -92,7 +93,9 @@ export default function MatchExercise({ prompt, left, right, pairs, locked, plai
       <p className="quiz-label">{t('quiz.question')}</p>
       <div className="quiz-prompt-row">
         <Byte mood={mood} size={70} className="quiz-byte" />
-        <h1 className="quiz-prompt">{prompt}</h1>
+        <h1 className="quiz-prompt">
+          <TappableText text={prompt} />
+        </h1>
       </div>
       <p className="exercise-hint exercise-match-hint">{t('exercise.matchHint')}</p>
 
