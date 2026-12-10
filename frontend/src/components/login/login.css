@@ -331,8 +331,25 @@
   outline-offset: 2px;
 }
 
-.login-screen .login-btn:active:not(:disabled) {
+.login-screen button.login-btn:active:not(:disabled) {
   transform: scale(0.98);
+}
+
+/* "Continue with Google" is a link (ADR 0010): look like the buttons, no underline. */
+.login-screen a.login-btn {
+  box-sizing: border-box;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.login-screen a.login-btn:active:not([aria-disabled='true']) {
+  transform: scale(0.98);
+}
+
+/* Busy while the availability check or the code exchange runs. */
+.login-screen a.login-btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: progress;
 }
 
 /* Icon sits 18 px from the left edge, vertically centred without transform

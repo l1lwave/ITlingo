@@ -61,18 +61,11 @@
             <artifactId>jjwt-jackson</artifactId>
         <version>${jjwt.version}</version>
         </dependency>
-        <!-- Verifies Google ID tokens (signature via Google's public keys, iss, aud, exp); ADR 0009. -->
+        <!-- Google sign-in through the server-side OAuth2/OIDC authorisation code flow (ADR 0010).
+             Version managed by the Spring Boot BOM. -->
         <dependency>
-            <groupId>com.google.api-client</groupId>
-            <artifactId>google-api-client</artifactId>
-            <version>2.9.3</version>
-            <exclusions>
-                <!-- spring-jcl already provides the org.apache.commons.logging API. -->
-                <exclusion>
-                    <groupId>commons-logging</groupId>
-                    <artifactId>commons-logging</artifactId>
-                </exclusion>
-            </exclusions>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-client</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

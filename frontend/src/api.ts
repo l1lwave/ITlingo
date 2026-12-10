@@ -62,6 +62,10 @@ export type Flashcard = { slug: string; term: string; meaning: string; example: 
 
 const SESSION_KEY = 'itlingo.session';
 
+// Start of Google sign-in (ADR 0010): a plain navigation, the backend redirects to Google and back.
+// Same base as request() below (relative, through the Vite proxy in development).
+export const GOOGLE_SIGN_IN_URL = '/api/auth/oauth2/google';
+
 // Thrown by every API call that gets a non-2xx response; status lets callers map errors.
 export class ApiError extends Error {
   status: number;
@@ -109,9 +113,20 @@ export const api = {
     }),
   login: (email: string, password: string) =>
     request<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  // Exchanges a Google ID token for the app session (ADR 0009); same response as login.
-  googleSignIn: (idToken: string) =>
-    request<Session>('/api/auth/google', { method: 'POST', body: JSON.stringify({ idToken }) }),
+  // Trades the one-time code from /login?code=... after Google sign-in for the session (ADR 0010);
+  // same response as login. A code works once and for at most 60 seconds.
+  googleExchange: (code: string) =>
+    request<Session>('/api/auth/google/exchange', { method: 'POST', body: JSON.stringify({ code }) }),
+  // True unless the backend says Google sign-in is not configured (503). HEAD with manual redirects:
+  // when configured, the answer is a redirect to Google that the browser does not follow.
+  googleAvailable: async (): Promise<boolean> => {
+    try {
+      const res = await fetch(GOOGLE_SIGN_IN_URL, { method: 'HEAD', redirect: 'manual' });
+      return res.status !== 503;
+    } catch {
+      return false;
+    }
+  },
   // Content endpoints take the interface language; the backend falls back to English.
   courses: (lang: Lang = 'en') => request<Course[]>(`/api/courses?${langQuery(lang)}`),
   // Without a course the backend returns all topics; with one, only that course's topics.

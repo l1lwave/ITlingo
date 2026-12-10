@@ -1,10 +1,11 @@
 package com.itlingo.auth.controller;
 
 import com.itlingo.auth.dto.AuthResponse;
-import com.itlingo.auth.dto.GoogleSignInRequest;
+import com.itlingo.auth.dto.GoogleCodeExchangeRequest;
 import com.itlingo.auth.dto.LoginRequest;
 import com.itlingo.auth.dto.RegisterRequest;
 import com.itlingo.auth.dto.UserResponse;
+import com.itlingo.auth.exception.GoogleSignInUnavailableException;
 import com.itlingo.auth.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -32,9 +33,18 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
-    @PostMapping("/google")
-    public ResponseEntity<AuthResponse> google(@Valid @RequestBody GoogleSignInRequest request) {
-        return ResponseEntity.ok(authService.googleSignIn(request.idToken()));
+    // Start of Google sign-in (ADR 0010). When Google is configured, Spring Security's OAuth2 redirect filter
+    // answers this path before it reaches MVC (see GoogleLoginSecurity), so this method only runs when
+    // GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is missing: 503.
+    @GetMapping("/oauth2/google")
+    public ResponseEntity<Void> googleStartUnavailable() {
+        throw new GoogleSignInUnavailableException();
+    }
+
+    // Second half of the Google callback: trades the one-time code from /login?code=... for the session.
+    @PostMapping("/google/exchange")
+    public ResponseEntity<AuthResponse> exchangeGoogleCode(@Valid @RequestBody GoogleCodeExchangeRequest request) {
+        return ResponseEntity.ok(authService.exchangeGoogleCode(request.code()));
     }
 
     // Deliberately NOT reading the X-User-Id header here — this service independently
