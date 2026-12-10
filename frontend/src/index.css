@@ -334,7 +334,8 @@ button {
   transition: transform 80ms ease, box-shadow 80ms ease;
 }
 
-button:active:not(:disabled) {
+/* aria-disabled: locked controls that keep tappable content (quiz options after checking, F3). */
+button:active:not(:disabled):not([aria-disabled='true']) {
   transform: translateY(2px);
   box-shadow: 0 2px 0 var(--teal-dark);
 }
