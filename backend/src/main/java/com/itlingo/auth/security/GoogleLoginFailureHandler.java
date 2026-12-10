@@ -19,11 +19,17 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
  */
 public class GoogleLoginFailureHandler implements AuthenticationFailureHandler {
 
-    public static final String FAILURE_REDIRECT = "/login?error=google";
+    /** Query of the failure redirect; the target is {@code <app.frontend-url>/login?error=google} (G2). */
+    public static final String FAILURE_QUERY = "error=google";
 
     private static final Logger log = LoggerFactory.getLogger(GoogleLoginFailureHandler.class);
 
     private final RedirectStrategy redirectStrategy = new DefaultRedirectStrategy();
+    private final FrontendOrigin frontend;
+
+    public GoogleLoginFailureHandler(FrontendOrigin frontend) {
+        this.frontend = frontend;
+    }
 
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
@@ -33,7 +39,7 @@ public class GoogleLoginFailureHandler implements AuthenticationFailureHandler {
                 : exception.getClass().getSimpleName();
         log.info("Google sign-in failed: {}", reason);
         endSession(request);
-        redirectStrategy.sendRedirect(request, response, FAILURE_REDIRECT);
+        redirectStrategy.sendRedirect(request, response, frontend.loginUrl(FAILURE_QUERY));
     }
 
     /** The HTTP session only carries the OAuth2 authorization request; it is not needed after the callback. */

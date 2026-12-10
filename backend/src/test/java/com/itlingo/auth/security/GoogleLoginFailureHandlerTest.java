@@ -12,7 +12,9 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 
 class GoogleLoginFailureHandlerTest {
 
-    private final GoogleLoginFailureHandler handler = new GoogleLoginFailureHandler();
+    // Non-default origin: proves the target comes from app.frontend-url and is not hardcoded.
+    private static final String FRONTEND = "https://app.example.test:8443";
+    private final GoogleLoginFailureHandler handler = new GoogleLoginFailureHandler(new FrontendOrigin(FRONTEND));
 
     @Test
     void oauthErrorRedirectsToLoginWithoutDetailsAndEndsSession() throws Exception {
@@ -24,7 +26,7 @@ class GoogleLoginFailureHandlerTest {
         handler.onAuthenticationFailure(request, response, new OAuth2AuthenticationException(
                 new OAuth2Error("access_denied", "secret-looking detail", null)));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google");
+        assertThat(response.getRedirectedUrl()).isEqualTo(FRONTEND + "/login?error=google");
         assertThat(response.getContentAsString()).isEmpty();
         assertThat(session.isInvalid()).isTrue();
     }
@@ -36,6 +38,6 @@ class GoogleLoginFailureHandlerTest {
 
         handler.onAuthenticationFailure(request, response, new BadCredentialsException("x"));
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google");
+        assertThat(response.getRedirectedUrl()).isEqualTo(FRONTEND + "/login?error=google");
     }
 }

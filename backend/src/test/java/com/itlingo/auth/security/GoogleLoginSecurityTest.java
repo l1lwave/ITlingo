@@ -10,11 +10,12 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 class GoogleLoginSecurityTest {
 
     private static final String REDIRECT = "http://localhost:5173/api/auth/oauth2/callback/google";
+    private final FrontendOrigin frontend = new FrontendOrigin("http://localhost:5173");
     private final GoogleLoginSuccessHandler successHandler =
-            new GoogleLoginSuccessHandler(mock(AuthService.class), new GoogleLoginCodeStore());
+            new GoogleLoginSuccessHandler(mock(AuthService.class), new GoogleLoginCodeStore(), frontend);
 
     private GoogleLoginSecurity security(String id, String secret) {
-        return new GoogleLoginSecurity(id, secret, REDIRECT, "openid, email ,profile", successHandler);
+        return new GoogleLoginSecurity(id, secret, REDIRECT, "openid, email ,profile", successHandler, frontend);
     }
 
     @Test

@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.itlingo.auth.security.FrontendOrigin;
 import com.itlingo.auth.security.GoogleLoginCodeStore;
 import com.itlingo.auth.security.GoogleLoginSecurity;
 import com.itlingo.auth.security.GoogleLoginSuccessHandler;
@@ -28,9 +29,12 @@ import org.springframework.web.util.UriComponentsBuilder;
         "google.client-id=test-client.apps.googleusercontent.com",
         "google.client-secret=test-only-not-a-real-secret",
         "google.redirect-uri=http://localhost:5173/api/auth/oauth2/callback/google",
-        "google.scope=openid,email,profile"
+        "google.scope=openid,email,profile",
+        // Non-default SPA origin: the failure redirect must be absolute and use it (G2).
+        "app.frontend-url=https://app.example.test:8443"
 })
-@Import({SecurityConfig.class, GoogleLoginSecurity.class, GoogleLoginSuccessHandler.class, GoogleLoginCodeStore.class})
+@Import({SecurityConfig.class, GoogleLoginSecurity.class, GoogleLoginSuccessHandler.class, GoogleLoginCodeStore.class,
+        FrontendOrigin.class})
 class GoogleLoginFlowTest {
 
     @Autowired
@@ -71,14 +75,14 @@ class GoogleLoginFlowTest {
     void callbackWithoutMatchingAuthorizationRequestRedirectsToLoginError() throws Exception {
         mockMvc.perform(get("/api/auth/oauth2/callback/google").param("code", "x").param("state", "forged"))
                 .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login?error=google"));
+                .andExpect(redirectedUrl("https://app.example.test:8443/login?error=google"));
     }
 
     @Test
     void cancelledSignInRedirectsToLoginError() throws Exception {
         mockMvc.perform(get("/api/auth/oauth2/callback/google").param("error", "access_denied").param("state", "s"))
                 .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/login?error=google"));
+                .andExpect(redirectedUrl("https://app.example.test:8443/login?error=google"));
     }
 
     @Test
