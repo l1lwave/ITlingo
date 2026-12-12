@@ -6,7 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
-import { lookupTranslation } from '../data/glossary';
+import { lookupTranslation, useGlossary } from '../data/glossary';
 import './tappable-text.css';
 
 type Props = {
@@ -26,6 +26,7 @@ const WORD = /([\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*)/u;
 const EDGE = 8;
 
 // Renders text with tappable English words. Only one translation bubble is open at a time.
+// The words become tappable once the glossary has loaded (the first text that needs it starts the load).
 // Inline only: no extra spacing, so the text keeps its layout. Safe inside a <button>: the word
 // click stops propagation, so tapping a word never selects the enclosing option.
 export default function TappableText({ text, nested = false }: Props) {
@@ -33,6 +34,9 @@ export default function TappableText({ text, nested = false }: Props) {
   const bubbleRef = useRef<HTMLSpanElement>(null);
   // Index in the split parts of the word whose bubble is open, or null.
   const [open, setOpen] = useState<number | null>(null);
+  // Loaded lazily (ADR 0011): until it arrives, the text renders as plain words, then the known ones
+  // become tappable. No placeholder, so the layout does not change.
+  const glossary = useGlossary();
 
   useEffect(() => {
     if (open === null) return;
@@ -72,7 +76,7 @@ export default function TappableText({ text, nested = false }: Props) {
     <span ref={rootRef} className="tappable-text" onClick={() => setOpen(null)}>
       {parts.map((part, i) => {
         if (i % 2 === 0) return part;
-        const translation = lookupTranslation(part);
+        const translation = glossary ? lookupTranslation(glossary, part) : undefined;
         if (translation === undefined) return part;
         const isOpen = open === i;
         const onClick = (event: ReactMouseEvent<HTMLSpanElement>) => {

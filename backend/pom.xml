@@ -17,6 +17,9 @@
         <!-- Boot 3.2.5 manages Byte Buddy 1.14.13, which supports Java 22 at most; Mockito then cannot
              mock classes when Maven runs on JDK 23. 1.15.11 officially supports up to Java 24. -->
         <byte-buddy.version>1.15.11</byte-buddy.version>
+        <!-- Protobuf for the content API (ADR 0011). protobuf-java and protoc must have the same version. -->
+        <protobuf.version>4.37.0</protobuf.version>
+        <protobuf-maven-plugin.version>5.1.13</protobuf-maven-plugin.version>
     </properties>
 
     <groupId>com.itlingo</groupId>
@@ -67,6 +70,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-client</artifactId>
         </dependency>
+        <!-- Runtime for the classes generated from ../proto/itlingo.proto (ADR 0011). -->
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>${protobuf.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -79,6 +88,27 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- Generates Java classes from ../proto/itlingo.proto into target/generated-sources (ADR 0011).
+                 The plugin resolves the pinned protoc binary for the current OS from Maven Central and keeps
+                 it in the local repository, so later builds work offline. -->
+            <plugin>
+                <groupId>io.github.ascopes</groupId>
+                <artifactId>protobuf-maven-plugin</artifactId>
+                <version>${protobuf-maven-plugin.version}</version>
+                <configuration>
+                    <protoc>${protobuf.version}</protoc>
+                    <sourceDirectories>
+                        <sourceDirectory>${project.basedir}/../proto</sourceDirectory>
+                    </sourceDirectories>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

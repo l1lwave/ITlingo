@@ -1,0 +1,79 @@
+// Binary format of the public content API (ADR 0011). Single source of truth for the backend
+// (generated Java classes) and the frontend (descriptor JSON and the glossary asset).
+//
+// Field names follow the JSON responses: protoc and protobufjs turn snake_case into the camelCase
+// JSON names (audio_text -> audioText). Enum-like values (kind, type, direction) are strings with the
+// same constant names as in JSON ("PROGRAMMING", "CHOICE", "RU_EN"), so both formats map one to one.
+// Never add the correct answer or accepted translations to these messages.
+syntax = "proto3";
+
+package itlingo;
+
+option java_package = "com.itlingo.content.proto";
+option java_outer_classname = "ItlingoProto";
+option java_multiple_files = false;
+
+// GET /api/courses item. kind is "PROGRAMMING" or "LANGUAGE".
+message Course {
+  string slug = 1;
+  string title = 2;
+  string kind = 3;
+}
+
+// GET /api/topics item.
+message Topic {
+  string slug = 1;
+  string title = 2;
+  string description = 3;
+}
+
+// One answer option. Not used by Question today: options are plain strings in the JSON API, so
+// Question.options stays "repeated string" to keep both formats identical. Reserved for richer options.
+message Option {
+  string text = 1;
+}
+
+// GET /api/topics/{slug}/questions item (ContentService.QuestionView). type, direction and audio_text
+// are optional because JSON may send null for them (a null type means CHOICE); the lists are empty,
+// never absent.
+message Question {
+  int64 id = 1;
+  string prompt = 2;
+  repeated string options = 3;
+  optional string type = 4;
+  optional string direction = 5;
+  optional string audio_text = 6;
+  repeated string bank = 7;
+  repeated string left = 8;
+  repeated string right = 9;
+}
+
+// GET /api/flashcards item.
+message Flashcard {
+  string slug = 1;
+  string term = 2;
+  string meaning = 3;
+  string example = 4;
+}
+
+message CourseList {
+  repeated Course items = 1;
+}
+
+message TopicList {
+  repeated Topic items = 1;
+}
+
+message QuestionList {
+  repeated Question items = 1;
+}
+
+message FlashcardList {
+  repeated Flashcard items = 1;
+}
+
+// English -> Russian glossary for the tappable words (frontend/public/glossary/english-it.pb).
+// Keys are lowercase English words.
+message Glossary {
+  map<string, string> entries = 1;
+}
