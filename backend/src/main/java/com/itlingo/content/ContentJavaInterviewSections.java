@@ -443,8 +443,8 @@ final class ContentJavaInterviewSections {
                                                     "Да, если переопределяющий класс — подкласс исходного класса"),
                                             opt("Yes, any checked exception, since overriding replaces the whole signature",
                                                     "Да, любое проверяемое исключение, так как переопределение заменяет всю сигнатуру"),
-                                            opt("Yes, but only if the overridden method declares throws Exception",
-                                                    "Да, но только если переопределяемый метод объявляет throws Exception"),
+                                            opt("Yes, but only unchecked exceptions",
+                                                    "Да, но только непроверяемые исключения"),
                                             opt("No, it may declare the same, narrower, or no checked exceptions",
                                                     "Нет, он может объявлять те же, более узкие или никакие проверяемые исключения"))),
                             new StarterContent.StarterQuestion(
@@ -625,8 +625,8 @@ final class ContentJavaInterviewSections {
                                     "A method catches InterruptedException and cannot rethrow it. What should it do next?",
                                     "Метод перехватил InterruptedException и не может выбросить его снова. Что ему делать дальше?",
                                     1,
-                                    "Catching InterruptedException clears the interrupt status, so code further up the call chain would not see the cancellation request. Calling interrupt() again restores it.",
-                                    "Перехват InterruptedException сбрасывает флаг прерывания, поэтому код выше по стеку не увидит запрос на отмену. Повторный вызов interrupt() восстанавливает флаг.",
+                                    "The interrupt status is cleared when InterruptedException is thrown, so code further up the call chain would not see the cancellation request. Calling interrupt() again restores it.",
+                                    "Флаг прерывания сбрасывается в момент выбрасывания InterruptedException, поэтому код выше по стеку не увидит запрос на отмену. Повторный вызов interrupt() восстанавливает флаг.",
                                     List.of(
                                             opt("Ignore it, because the interrupt flag stays cleared for good",
                                                     "Игнорировать, потому что флаг прерывания навсегда остаётся сброшенным"),
