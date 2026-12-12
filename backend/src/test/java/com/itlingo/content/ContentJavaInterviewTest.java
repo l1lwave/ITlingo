@@ -15,6 +15,9 @@ class ContentJavaInterviewTest {
             "java-interview-basics", "java-interview-oop", "java-interview-collections",
             "java-interview-concurrency", "java-interview-jvm", "java-interview-spring");
 
+    /** Topics with a larger question bank; each must keep at least 45 questions. */
+    private static final List<String> BIG_BANK_SLUGS = List.of("java-interview-basics", "java-interview-oop");
+
     /** Reads the topics through StarterContent, which must initialize first (see the class javadoc). */
     private static List<StarterTopic> newTopics() {
         return StarterContent.TOPICS.stream()
@@ -52,13 +55,48 @@ class ContentJavaInterviewTest {
 
     @Test
     void shouldHaveEightQuestionsWithAtLeastOneTranslateInEachNewTopic() {
+        // The basics and OOP topics have their own, larger question bank (see the tests below).
         for (String slug : NEW_SLUGS) {
+            if (BIG_BANK_SLUGS.contains(slug)) {
+                continue;
+            }
             List<StarterQuestion> questions = topic(slug).questions();
 
             assertThat(questions).as("question count of %s", slug).hasSize(8);
             assertThat(questions).as("TRANSLATE count of %s", slug)
                     .filteredOn(q -> q.type() == QuestionType.TRANSLATE).isNotEmpty();
         }
+    }
+
+    @Test
+    void shouldHaveAtLeast45QuestionsInBasicsAndOopTopics() {
+        for (String slug : BIG_BANK_SLUGS) {
+            assertThat(topic(slug).questions()).as("question count of %s", slug).hasSizeGreaterThanOrEqualTo(45);
+        }
+    }
+
+    @Test
+    void shouldHaveFourOptionsAndOneCorrectIndexInRangeInBasicsAndOopTopics() {
+        for (String slug : BIG_BANK_SLUGS) {
+            for (StarterQuestion q : topic(slug).questions()) {
+                if (q.type() != QuestionType.CHOICE) {
+                    // Translate entries have no options; they are covered by the other tests.
+                    continue;
+                }
+                assertThat(q.options()).as("options of %s", q.prompt()).hasSize(4);
+                assertThat(q.correctIndex()).as("correctIndex of %s", q.prompt()).isBetween(0, 3);
+            }
+        }
+    }
+
+    @Test
+    void shouldHaveUniquePromptsAcrossAllJavaInterviewTopics() {
+        List<String> prompts = newTopics().stream()
+                .flatMap(t -> t.questions().stream())
+                .map(StarterQuestion::prompt)
+                .toList();
+
+        assertThat(prompts.stream().collect(Collectors.toSet())).hasSize(prompts.size());
     }
 
     @Test
