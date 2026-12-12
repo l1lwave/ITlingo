@@ -786,6 +786,7 @@ final class StarterContent {
             ContentJavaScript.TOPICS,
             ContentJavaBooks.TOPICS,
             ContentJavaInterview.TOPICS,
+            ContentJavaInterviewSections.TOPICS,
             ContentEnglishMemory.TOPICS,
             ContentEnglishHardware.TOPICS,
             ContentEnglishSoftware.TOPICS,

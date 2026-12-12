@@ -25,6 +25,7 @@ class StarterContentRegistryTest {
                         ContentJavaScript.TOPICS,
                         ContentJavaBooks.TOPICS,
                         ContentJavaInterview.TOPICS,
+                        ContentJavaInterviewSections.TOPICS,
                         englishThemes().stream().flatMap(List::stream).toList())
                 .flatMap(List::stream)
                 .toList();
