@@ -103,4 +103,39 @@ class ContentJavaInterviewSectionsTest {
 
         assertThat(prompts.stream().collect(Collectors.toSet())).hasSize(prompts.size());
     }
+
+    @Test
+    void shouldHaveAtLeastFortyFiveQuestionsInTheExceptionsTopic() {
+        assertThat(exceptionsTopic().questions()).hasSizeGreaterThanOrEqualTo(45);
+    }
+
+    @Test
+    void shouldHaveFourOptionsAndValidCorrectIndexInTheExceptionsTopic() {
+        for (StarterQuestion q : exceptionsTopic().questions()) {
+            assertThat(q.options()).as("options of %s", q.prompt()).hasSize(4);
+            assertThat(q.correctIndex()).as("correctIndex of %s", q.prompt())
+                    .isBetween(0, q.options().size() - 1);
+        }
+    }
+
+    @Test
+    void shouldHaveNoDuplicateQuestionPromptsAcrossJavaInterviewTopics() {
+        // Covers every java-interview topic: the sections file and ContentJavaInterview alike.
+        List<String> prompts = StarterContent.TOPICS.stream()
+                .filter(t -> t.slug().startsWith("java-interview"))
+                .flatMap(t -> t.questions().stream())
+                .map(StarterQuestion::prompt)
+                .toList();
+
+        assertThat(prompts).isNotEmpty();
+        assertThat(prompts.stream().collect(Collectors.toSet())).hasSize(prompts.size());
+    }
+
+    /** Returns the exceptions topic from the section topics, read through the same entry point as the other tests. */
+    private static StarterTopic exceptionsTopic() {
+        return topics().stream()
+                .filter(t -> t.slug().equals("java-interview-exceptions"))
+                .findFirst()
+                .orElseThrow();
+    }
 }
