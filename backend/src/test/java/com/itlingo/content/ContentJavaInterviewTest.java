@@ -16,7 +16,8 @@ class ContentJavaInterviewTest {
             "java-interview-concurrency", "java-interview-jvm", "java-interview-spring");
 
     /** Topics with a larger question bank; each must keep at least 45 questions. */
-    private static final List<String> BIG_BANK_SLUGS = List.of("java-interview-basics", "java-interview-oop");
+    private static final List<String> BIG_BANK_SLUGS = List.of(
+            "java-interview-basics", "java-interview-oop", "java-interview-collections", "java-interview-concurrency");
 
     /** Reads the topics through StarterContent, which must initialize first (see the class javadoc). */
     private static List<StarterTopic> newTopics() {
@@ -55,7 +56,7 @@ class ContentJavaInterviewTest {
 
     @Test
     void shouldHaveEightQuestionsWithAtLeastOneTranslateInEachNewTopic() {
-        // The basics and OOP topics have their own, larger question bank (see the tests below).
+        // The big-bank topics have their own, larger question bank (see the tests below).
         for (String slug : NEW_SLUGS) {
             if (BIG_BANK_SLUGS.contains(slug)) {
                 continue;
@@ -69,14 +70,14 @@ class ContentJavaInterviewTest {
     }
 
     @Test
-    void shouldHaveAtLeast45QuestionsInBasicsAndOopTopics() {
+    void shouldHaveAtLeast45QuestionsInBigBankTopics() {
         for (String slug : BIG_BANK_SLUGS) {
             assertThat(topic(slug).questions()).as("question count of %s", slug).hasSizeGreaterThanOrEqualTo(45);
         }
     }
 
     @Test
-    void shouldHaveFourOptionsAndOneCorrectIndexInRangeInBasicsAndOopTopics() {
+    void shouldHaveFourOptionsAndOneCorrectIndexInRangeInBigBankTopics() {
         for (String slug : BIG_BANK_SLUGS) {
             for (StarterQuestion q : topic(slug).questions()) {
                 if (q.type() != QuestionType.CHOICE) {
