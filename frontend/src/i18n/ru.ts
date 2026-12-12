@@ -78,6 +78,8 @@ const ru: RussianMessages = {
   'path.nodeDone': '{title}: пройдена',
   'path.nodeStarted': '{title}: {correct} из {total}',
   'path.nodeNew': '{title}: не начата',
+  'path.pickerTitle': 'Выберите тему',
+  'path.pickerClose': 'Закрыть',
   'path.theme.memory': 'Память ПК',
   'path.theme.hardware': 'Железо',
   'path.theme.software': 'Софт',

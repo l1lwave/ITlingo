@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type Session, type Topic, type TopicProgress } from '../api';
 import { useI18n, type Translate } from '../i18n';
@@ -7,6 +7,9 @@ import { Byte, CheckIcon, CodeIcon } from '../components/mascot';
 import './path.css';
 
 type Props = { session: Session };
+
+// id of the topic picker panel; the banner button points to it with aria-controls.
+const PICKER_ID = 'path-picker';
 
 type NodeState = 'done' | 'started' | 'new';
 
@@ -113,6 +116,14 @@ export default function TopicsPage({ session }: Props) {
   const currentIndex = nodes.findIndex((node) => node.state !== 'done');
   const current = currentIndex >= 0 ? nodes[currentIndex] : null;
 
+  // The banner opens the topic picker; focus goes back to the banner when the picker closes.
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const bannerRef = useRef<HTMLButtonElement>(null);
+  const closePicker = useCallback(() => {
+    setPickerOpen(false);
+    bannerRef.current?.focus();
+  }, []);
+
   return (
     <section className="path-page">
       <h1 className="sr-only">{t('topics.heading')}</h1>
@@ -120,12 +131,27 @@ export default function TopicsPage({ session }: Props) {
       {nodes.length > 0 && (
         <>
           {current ? (
-            <Link className="path-banner" to={`/topics/${encodeURIComponent(current.slug)}`}>
-              <span className="path-banner-kicker">
-                {t('path.kicker', { n: currentIndex + 1, correct: current.correct, total: current.total })}
-              </span>
-              <span className="path-banner-title">{current.title}</span>
-            </Link>
+            <>
+              <button
+                ref={bannerRef}
+                type="button"
+                className="path-banner"
+                aria-expanded={pickerOpen}
+                aria-controls={PICKER_ID}
+                onClick={() => setPickerOpen((open) => !open)}
+              >
+                <span className="path-banner-kicker">
+                  {t('path.kicker', { n: currentIndex + 1, correct: current.correct, total: current.total })}
+                </span>
+                <span className="path-banner-title">{current.title}</span>
+              </button>
+              <PathPicker
+                nodes={nodes}
+                currentIndex={currentIndex}
+                open={pickerOpen}
+                onClose={closePicker}
+              />
+            </>
           ) : (
             <div className="path-banner">
               <span className="path-banner-kicker">{t('path.allDoneHint')}</span>
@@ -147,6 +173,62 @@ export default function TopicsPage({ session }: Props) {
         </>
       )}
     </section>
+  );
+}
+
+type PickerProps = {
+  nodes: PathNode[];
+  currentIndex: number;
+  open: boolean;
+  onClose: () => void;
+};
+
+// Panel with every topic of the course in path order. Rows are plain links; the panel stays in the
+// DOM when closed (hidden) so the banner's aria-controls always points to it.
+function PathPicker({ nodes, currentIndex, open, onClose }: PickerProps) {
+  const { t } = useI18n();
+
+  // Escape closes the panel while it is open.
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  return (
+    <div id={PICKER_ID} className="path-picker" hidden={!open}>
+      <div className="path-picker-head">
+        <h2 className="path-picker-heading">{t('path.pickerTitle')}</h2>
+        <button type="button" className="path-picker-close" onClick={onClose}>
+          {t('path.pickerClose')}
+        </button>
+      </div>
+      <ol className="path-picker-list">
+        {nodes.map((node, index) => {
+          const isCurrent = index === currentIndex;
+          return (
+            <li key={node.slug}>
+              <Link
+                className={`path-picker-item${isCurrent ? ' path-picker-item--current' : ''}`}
+                to={`/topics/${encodeURIComponent(node.slug)}`}
+                aria-label={nodeLabel(t, node)}
+                aria-current={isCurrent ? 'true' : undefined}
+              >
+                <span className="path-picker-title-text">{node.title}</span>
+                {node.total > 0 && (
+                  <span className={`path-picker-progress path-picker-progress-${node.state}`}>
+                    {node.correct}/{node.total}
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

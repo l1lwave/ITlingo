@@ -23,9 +23,15 @@
   color: var(--teal-ink);
   box-shadow: 0 5px 0 var(--teal-dark);
   text-decoration: none;
+  /* The banner is a button that opens the topic picker: reset native button styling. */
+  width: 100%;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-a.path-banner:active {
+.path-banner:active {
   transform: translateY(3px);
   box-shadow: 0 2px 0 var(--teal-dark);
   transition: transform 80ms ease, box-shadow 80ms ease;
@@ -44,6 +50,97 @@ a.path-banner:active {
   font-weight: 800;
   line-height: 1.25;
   overflow-wrap: anywhere;
+}
+
+/* Topic picker: opened from the banner, lists every topic of the course in path order */
+
+.path-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.path-picker[hidden] {
+  display: none;
+}
+
+.path-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.path-picker-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.path-picker-close {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--teal);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Scrolls inside the panel so a long course never pushes the path off screen */
+
+.path-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.path-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.path-picker-item--current {
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+
+.path-picker-title-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.path-picker-progress {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.path-picker-progress-done,
+.path-picker-progress-started {
+  color: var(--teal);
 }
 
 /* Path: three columns, the node in the middle; Byte takes a side column */
