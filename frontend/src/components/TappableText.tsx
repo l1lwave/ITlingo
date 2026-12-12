@@ -34,7 +34,7 @@ export default function TappableText({ text, nested = false }: Props) {
   const bubbleRef = useRef<HTMLSpanElement>(null);
   // Index in the split parts of the word whose bubble is open, or null.
   const [open, setOpen] = useState<number | null>(null);
-  // Loaded lazily (ADR 0011): until it arrives, the text renders as plain words, then the known ones
+  // Loaded lazily (ADR 0012): until it arrives, the text renders as plain words, then the known ones
   // become tappable. No placeholder, so the layout does not change.
   const glossary = useGlossary();
 

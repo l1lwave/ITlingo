@@ -101,47 +101,6 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
   return res.json() as Promise<T>;
 }
 
-// Media type of the Protobuf content responses (ADR 0011).
-const PROTOBUF = 'application/x-protobuf';
-type ProtoModule = typeof import('./proto');
-let protoModule: Promise<ProtoModule> | null = null;
-
-// The decoder (protobufjs and the schema) is a separate chunk, loaded once on the first content request.
-export function loadProto(): Promise<ProtoModule> {
-  if (!protoModule) {
-    protoModule = import('./proto').catch((error: unknown) => {
-      protoModule = null; // A failed chunk load may succeed later (flaky network).
-      throw error;
-    });
-  }
-  return protoModule;
-}
-
-// Public content GET (ADR 0011): asks for Protobuf and decodes it. Falls back to the JSON request when
-// the decoder cannot be loaded, the response is JSON (an older backend) or the body cannot be decoded.
-// Errors keep the same ApiError as request().
-async function requestContent<T>(path: string, decode: (proto: ProtoModule, bytes: Uint8Array) => T): Promise<T> {
-  let proto: ProtoModule;
-  try {
-    proto = await loadProto();
-  } catch {
-    return request<T>(path);
-  }
-  const res = await fetch(path, { headers: { Accept: `${PROTOBUF}, application/json;q=0.5` } });
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
-  }
-  if (!(res.headers.get('Content-Type') ?? '').startsWith(PROTOBUF)) {
-    return res.json() as Promise<T>;
-  }
-  try {
-    return decode(proto, new Uint8Array(await res.arrayBuffer()));
-  } catch {
-    return request<T>(path);
-  }
-}
-
 function langQuery(lang: Lang): string {
   return new URLSearchParams({ lang }).toString();
 }
@@ -169,19 +128,13 @@ export const api = {
     }
   },
   // Content endpoints take the interface language; the backend falls back to English.
-  // Courses, topics, questions and flashcards are fetched as Protobuf with a JSON fallback (ADR 0011).
-  courses: (lang: Lang = 'en') =>
-    requestContent(`/api/courses?${langQuery(lang)}`, (proto, bytes) => proto.decodeCourses(bytes)),
+  // JSON only on the frontend (ADR 0012); the backend Protobuf variant is not requested.
+  courses: (lang: Lang = 'en') => request<Course[]>(`/api/courses?${langQuery(lang)}`),
   // Without a course the backend returns all topics; with one, only that course's topics.
   topics: (lang: Lang = 'en', course?: string) =>
-    requestContent(
-      `/api/topics?${langQuery(lang)}${course ? `&course=${encodeURIComponent(course)}` : ''}`,
-      (proto, bytes) => proto.decodeTopics(bytes),
-    ),
+    request<Topic[]>(`/api/topics?${langQuery(lang)}${course ? `&course=${encodeURIComponent(course)}` : ''}`),
   questions: (slug: string, lang: Lang = 'en') =>
-    requestContent(`/api/topics/${encodeURIComponent(slug)}/questions?${langQuery(lang)}`, (proto, bytes) =>
-      proto.decodeQuestions(bytes),
-    ),
+    request<Question[]>(`/api/topics/${encodeURIComponent(slug)}/questions?${langQuery(lang)}`),
   answer: (token: string, questionId: number, selectedIndex: number, lang: Lang = 'en') =>
     request<AnswerResponse>(
       `/api/answers?${langQuery(lang)}`,
@@ -213,7 +166,5 @@ export const api = {
   progress: (token: string) => request<TopicProgress[]>('/api/me/progress', {}, token),
   // Public. The course is required by the backend (400 without it); flashcards are in learning order.
   flashcards: (lang: Lang = 'en', course: string) =>
-    requestContent(`/api/flashcards?${langQuery(lang)}&course=${encodeURIComponent(course)}`, (proto, bytes) =>
-      proto.decodeFlashcards(bytes),
-    ),
+    request<Flashcard[]>(`/api/flashcards?${langQuery(lang)}&course=${encodeURIComponent(course)}`),
 };

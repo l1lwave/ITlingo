@@ -1,30 +1,48 @@
-// English -> Russian glossary for the tappable words of the quiz (F3, ADR 0011).
-// The editable source is part-*.json in this folder; scripts/build-glossary.mjs turns it into the binary
-// asset public/glossary/english-it.pb. The JSON parts are NOT imported here, so they stay out of the
-// bundle: the asset is fetched the first time a tappable text needs it and kept in memory for the session.
+// English -> Russian glossary for the tappable words of the quiz (F3, ADR 0012).
+// The editable source is part-*.json in this folder; scripts/build-glossary-json.mjs merges it into the
+// static asset public/glossary/english-it.json. The JSON parts are NOT imported here, so they stay out of
+// the bundle: the asset is fetched the first time a tappable text needs it and kept in memory for the page.
 import { useEffect, useState } from 'react';
-import { loadProto } from '../../api';
 
 export type Glossary = ReadonlyMap<string, string>;
 
-const GLOSSARY_URL = `${import.meta.env.BASE_URL}glossary/english-it.pb`;
+const GLOSSARY_URL = `${import.meta.env.BASE_URL}glossary/english-it.json`;
+
+// One initial request plus at most one retry per page load; after that the text stays plain.
+const MAX_ATTEMPTS = 2;
 
 let loaded: Glossary | null = null;
 let pending: Promise<Glossary> | null = null;
+let attempts = 0;
 
-// Fetches and decodes the glossary once; concurrent callers share one request. A failed load is
-// forgotten, so the next tappable text tries again.
+async function fetchGlossary(): Promise<Glossary> {
+  const res = await fetch(GLOSSARY_URL);
+  if (!res.ok) throw new Error(`Glossary request failed (${res.status})`);
+  const data: unknown = await res.json();
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new Error('Glossary is not an object');
+  // A Map, not the parsed object: words such as "constructor" must not hit inherited keys.
+  const glossary = new Map<string, string>();
+  for (const [word, translation] of Object.entries(data)) {
+    if (typeof translation === 'string') glossary.set(word, translation);
+  }
+  return glossary;
+}
+
+// Fetches the glossary once; concurrent callers share one request. A failed load is forgotten, so the
+// next tappable text tries again, but only once per page load (MAX_ATTEMPTS); later calls reject at once.
 export function loadGlossary(): Promise<Glossary> {
   if (loaded) return Promise.resolve(loaded);
   if (!pending) {
-    pending = (async () => {
-      const [proto, res] = await Promise.all([loadProto(), fetch(GLOSSARY_URL)]);
-      if (!res.ok) throw new Error(`Glossary request failed (${res.status})`);
-      loaded = proto.decodeGlossary(new Uint8Array(await res.arrayBuffer()));
-      return loaded;
-    })().finally(() => {
-      pending = null;
-    });
+    if (attempts >= MAX_ATTEMPTS) return Promise.reject(new Error('Glossary unavailable'));
+    attempts += 1;
+    pending = fetchGlossary()
+      .then((glossary) => {
+        loaded = glossary;
+        return glossary;
+      })
+      .finally(() => {
+        pending = null;
+      });
   }
   return pending;
 }
