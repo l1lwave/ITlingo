@@ -18,7 +18,7 @@ class ContentJavaInterviewTest {
     /** Topics with a larger question bank; each must keep at least 45 questions. */
     private static final List<String> BIG_BANK_SLUGS = List.of(
             "java-interview-basics", "java-interview-oop", "java-interview-collections", "java-interview-concurrency",
-            "java-interview-jvm");
+            "java-interview-jvm", "java-interview-spring");
 
     /** Reads the topics through StarterContent, which must initialize first (see the class javadoc). */
     private static List<StarterTopic> newTopics() {
