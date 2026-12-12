@@ -80,6 +80,8 @@ const en = {
   'path.nodeDone': '{title}: done',
   'path.nodeStarted': '{title}: {correct} of {total}',
   'path.nodeNew': '{title}: not started',
+  'path.pickerTitle': 'Choose a topic',
+  'path.pickerClose': 'Close',
   'path.theme.memory': 'PC memory',
   'path.theme.hardware': 'Hardware',
   'path.theme.software': 'Software',
