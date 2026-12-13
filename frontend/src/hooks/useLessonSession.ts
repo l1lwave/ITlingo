@@ -54,8 +54,9 @@ function sameIds(a: number[], b: Question[]): boolean {
 }
 
 // All state and logic of one lesson on the quiz page (T15 behaviour, ADR 0004 point 5), for a
-// topic or for the mistakes list (ADR 0006 point 3).
-export function useLessonSession(source: LessonSource, token: string): LessonSession {
+// topic or for the mistakes list (ADR 0006 point 3). startIndex (0-based) is the question a topic
+// lesson opens on; it is clamped to the list and only used when the questions first load.
+export function useLessonSession(source: LessonSource, token: string, startIndex = 0): LessonSession {
   const navigate = useNavigate();
   const { lang, t } = useI18n();
   const { stats, refreshStats } = useStats();
@@ -97,6 +98,8 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
   const lessonRef = useRef(0);
   const mountedRef = useRef(false);
   const panelButton = useRef<HTMLButtonElement>(null);
+  // Read when the topic questions load (async), so the latest startIndex is kept in a ref.
+  const startRef = useRef(startIndex);
   const streakNow = stats?.streakDays ?? null;
 
   const questions = loaded && loaded.key === key ? loaded.items : [];
@@ -147,6 +150,10 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
     }
   }, [streakNow, key]);
 
+  useEffect(() => {
+    startRef.current = startIndex;
+  }, [startIndex]);
+
   // Topic source: reloads on topic or language change. The old list stays visible until the new one arrives.
   useEffect(() => {
     if (slug === null) return;
@@ -173,7 +180,8 @@ export function useLessonSession(source: LessonSource, token: string): LessonSes
           setSubmitting(false);
         }
         if (!samePosition) {
-          setIndex(0);
+          // Opens on the requested question, never past the last one (an empty list gives 0).
+          setIndex(Math.max(0, Math.min(startRef.current, next.length - 1)));
           setSelected(null);
           setText('');
           setPlaced([]);

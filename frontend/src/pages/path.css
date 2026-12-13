@@ -318,3 +318,53 @@
           mask: radial-gradient(circle closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
   pointer-events: none;
 }
+
+/* Topic snake (TopicSnakePage, F5): header, back link, numbered nodes and fixed zigzag positions.
+   The offsets match OFFSETS in TopicsPage; they are classes, not inline styles. */
+
+.snake-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.snake-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--teal);
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.snake-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.snake-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.snake-node-number {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.path-cell--shift-0 { --offset: 0px; }
+.path-cell--shift-1 { --offset: 56px; }
+.path-cell--shift-2 { --offset: 80px; }
+.path-cell--shift-3 { --offset: 40px; }
+.path-cell--shift-4 { --offset: -40px; }
+.path-cell--shift-5 { --offset: -72px; }
+.path-cell--shift-6 { --offset: -40px; }

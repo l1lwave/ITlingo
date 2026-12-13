@@ -92,6 +92,12 @@ const en = {
   'path.theme.database': 'Databases',
   'path.theme.mobile': 'Phones and everyday tech',
   'path.theme.support': 'IT support and communication',
+  'topicSnake.questions': 'Questions: {count}',
+  'topicSnake.back': 'Back',
+  'topicSnake.loading': 'Loading…',
+  'topicSnake.empty': 'This topic has no questions yet',
+  'topicSnake.notFound': 'Topic not found',
+  'topicSnake.node': 'Question {n}',
 
   'profile.title': 'Profile',
   'profile.streak': 'Streak',
