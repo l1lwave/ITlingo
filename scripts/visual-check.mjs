@@ -222,7 +222,7 @@ try {
 
     // Full one-question lesson FIRST, while the new user's streak is still 0, so the streak grows
     // during this lesson and the streak screen appears (git: option 0 is correct).
-    await go('/topics/git'); await shot(`quiz-${lang}`);
+    await go('/topics/git/lesson'); await shot(`quiz-${lang}`);
     await evaluate(pickOption(0)); await sleep(200);
     await evaluate(clickLastButton); await sleep(1500); await shot(`quiz-correct-${lang}`);
     await evaluate(clickLastButton); await sleep(1500); await shot(`lesson-complete-${lang}`);
@@ -230,7 +230,7 @@ try {
     await evaluate(clickLastButton); await sleep(1500); await shot(`path-after-lesson-${lang}`);
 
     // Wrong answer in a two-question topic (java: option 0 is wrong).
-    await go('/topics/java');
+    await go('/topics/java/lesson');
     await evaluate(pickOption(0)); await sleep(200);
     await evaluate(clickLastButton); await sleep(1500); await shot(`quiz-wrong-${lang}`);
 
