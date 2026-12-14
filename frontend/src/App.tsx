@@ -8,6 +8,7 @@ import PrivacyPage from './pages/PrivacyPage';
 import TermsPage from './pages/TermsPage';
 import TopicsPage from './pages/TopicsPage';
 import QuizPage from './pages/QuizPage';
+import TopicSnakePage from './pages/TopicSnakePage';
 import ProfilePage from './pages/ProfilePage';
 import PracticePage from './pages/PracticePage';
 import MistakesPage from './pages/MistakesPage';
@@ -53,8 +54,17 @@ export default function App() {
             <Route path="/practice" element={<PracticePage session={session} />} />
           </Route>
           {/* The lesson is full screen: no stats row, no tab bar. */}
+          {/* A topic opens on its question snake (F5); a node starts the lesson from that question. */}
           <Route
             path="/topics/:slug"
+            element={
+              <main>
+                <TopicSnakePage />
+              </main>
+            }
+          />
+          <Route
+            path="/topics/:slug/lesson"
             element={
               <main>
                 <QuizPage session={session} />

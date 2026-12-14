@@ -90,6 +90,12 @@ const ru: RussianMessages = {
   'path.theme.database': 'Базы данных',
   'path.theme.mobile': 'Телефоны и техника',
   'path.theme.support': 'IT-поддержка и общение',
+  'topicSnake.questions': 'Вопросов: {count}',
+  'topicSnake.back': 'Назад',
+  'topicSnake.loading': 'Загрузка…',
+  'topicSnake.empty': 'В этой теме пока нет вопросов',
+  'topicSnake.notFound': 'Тема не найдена',
+  'topicSnake.node': 'Вопрос {n}',
 
   'profile.title': 'Профиль',
   'profile.streak': 'Серия',
