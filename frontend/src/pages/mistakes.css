@@ -1,0 +1,27 @@
+/* Review of mistakes: empty state. The session itself uses the quiz styles (quiz.css, lesson.css). */
+
+.mistakes-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.mistakes-empty-title {
+  margin: 0.5rem 0 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.mistakes-empty-hint {
+  max-width: 22rem;
+  margin: 0 0 1rem;
+  color: var(--muted);
+}
+
+.mistakes-empty .btn {
+  text-decoration: none;
+}

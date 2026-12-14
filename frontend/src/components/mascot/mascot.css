@@ -1,0 +1,48 @@
+/* Byte mascot and flame backdrop. Animations are decorative: the transform only moves the
+   drawing visually and never affects layout. Both are switched off under reduced motion
+   (index.css also forces transform: none there). */
+
+.byte,
+.flame {
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.byte-bounce {
+  animation: byte-hop 2.4s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+@keyframes byte-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.flame-flicker {
+  animation: flame-flick 1.2s ease-in-out infinite alternate;
+  transform-origin: 50% 90%;
+}
+
+@keyframes flame-flick {
+  to {
+    transform: scale(1.04, 0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .byte-bounce,
+  .flame-flicker {
+    animation: none;
+  }
+}

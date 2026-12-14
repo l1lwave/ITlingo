@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#16a34a" />
+    <title>ITlingo – offline</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+        background: #f5f7fb;
+        color: #1f2937;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+        text-align: center;
+      }
+      main {
+        width: 100%;
+        max-width: 360px;
+      }
+      svg {
+        display: block;
+        margin: 0 auto 24px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.5rem;
+      }
+      p {
+        margin: 0 0 24px;
+        color: #4b5563;
+        line-height: 1.5;
+      }
+      button {
+        width: 100%;
+        min-height: 48px;
+        border: 0;
+        border-radius: 12px;
+        background: #16a34a;
+        color: #fff;
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #15803d;
+      }
+      button:focus-visible {
+        outline: 3px solid #86efac;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg width="80" height="80" viewBox="0 0 80 80" role="img" aria-label="ITlingo">
+        <rect width="80" height="80" rx="18" fill="#16a34a" />
+        <text
+          x="40"
+          y="52"
+          text-anchor="middle"
+          fill="#fff"
+          font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif"
+          font-size="36"
+          font-weight="800"
+        >IT</text>
+      </svg>
+      <h1>You're offline</h1>
+      <p>Lessons need an internet connection. Check your connection and try again.</p>
+      <button type="button" id="retry">Try again</button>
+    </main>
+    <script>
+      document.getElementById('retry').addEventListener('click', function () {
+        location.reload();
+      });
+    </script>
+  </body>
+</html>

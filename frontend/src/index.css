@@ -1,0 +1,727 @@
+/* Dark app style (ADR 0004, design/app-style.html).
+   Mobile-first: base rules target phones (360-430 px); wider screens are handled in
+   @media (min-width: 640px) at the bottom of the file.
+
+   The login screen has its own stylesheet (components/login/login.css, everything under
+   .login-screen) and resets the global button, input and h1 rules below. Its reset covers only
+   these button properties: width, min-height, margin, padding, border, border-radius, background,
+   box-shadow, transform, color, font, cursor, transition. Do not add other properties
+   (letter-spacing, text-transform, ...) to the global button rule, or they leak into the login
+   screen; put them on .btn instead. */
+
+:root {
+  /* Palette from the mock */
+  --bg: #0e151b;
+  --surface: #17212a;
+  --surface-2: #1f2b35;
+  --line: #2a3843;
+  --text: #f1f5f9;
+  --muted: #8796a4;
+
+  --teal: #14d3a0;
+  --teal-dark: #0a9c75;
+  --teal-ink: #052a20; /* text on teal */
+  --blue: #2fb3ff;
+  --blue-dark: #1680c2;
+  --orange: #ff9a1f;
+  --orange-dark: #d26a00;
+  --gold: #ffcb3d;
+  --red: #ff5a5f;
+  --red-dark: #c8343a;
+  --red-ink: #2b0507; /* text on red */
+  --red-bg: #2a1c20;
+  --green-bg: #15302a; /* correct-answer panel: teal-tinted surface */
+
+  --focus: var(--blue);
+  --radius: 16px;
+
+  /* Legacy names still used by TopicsPage/QuizPage styles until T14/T15 replace them. */
+  --green: var(--teal);
+  --green-dark: var(--teal-dark);
+  --border: var(--line);
+
+  font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Login screen: keep the light-theme values it was designed with (its links use the global
+   focus ring, and its form controls the light color scheme), so it looks exactly as before. */
+
+.login-screen {
+  --focus: #2563eb;
+
+  color-scheme: light;
+}
+
+/* Visually hidden text for screen readers */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Content column. Full-screen pages (the quiz) have no stats row above them, so the top
+   padding includes the safe area; nav.css sets the bottom padding of the shell. */
+
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 1rem;
+  padding-top: calc(1rem + env(safe-area-inset-top));
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+
+main.shell-main {
+  padding-top: 0.5rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  margin: 0.25rem 0 1rem;
+}
+
+/* ---------- 3D buttons (mock) ----------
+   <button class="btn btn-teal">  primary
+   <button class="btn btn-red">   after a wrong answer
+   <button class="btn btn-ghost"> secondary (outlined); add btn-icon for a 52 px square
+   Works on <a> (router Link) too. Labels are uppercase. Active rules use
+   .btn.btn-x:active:not(:disabled) so they beat the global button:active rule. */
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 16px;
+  background: var(--teal);
+  color: var(--teal-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.8px;
+  text-align: center;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 5px 0 var(--teal-dark);
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.btn.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--teal-dark);
+}
+
+.btn-teal {
+  background: var(--teal);
+  color: var(--teal-ink);
+  box-shadow: 0 5px 0 var(--teal-dark);
+}
+
+.btn.btn-teal:active:not(:disabled) {
+  box-shadow: 0 2px 0 var(--teal-dark);
+}
+
+.btn-red {
+  background: var(--red);
+  color: var(--red-ink);
+  box-shadow: 0 5px 0 var(--red-dark);
+}
+
+.btn.btn-red:active:not(:disabled) {
+  box-shadow: 0 2px 0 var(--red-dark);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 2px var(--line), 0 4px 0 var(--line);
+}
+
+.btn.btn-ghost:active:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--line), 0 1px 0 var(--line);
+}
+
+@media (hover: hover) {
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--text);
+  }
+}
+
+.btn-icon {
+  width: 52px;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.btn:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  box-shadow: 0 5px 0 var(--line);
+  cursor: not-allowed;
+}
+
+/* ---------- Classes used by TopicsPage and QuizPage until T14/T15 restyle them ---------- */
+
+/* Cards and layout helpers */
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: inset 0 0 0 2px var(--line), 0 4px 0 var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+
+.narrow {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+/* Topics: each topic is a full-width tappable row */
+
+.card.topic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 72px;
+}
+
+.topic-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topic-text h2 {
+  font-size: 1.1rem;
+  line-height: 1.3;
+  margin: 0 0 0.25rem;
+  color: var(--text);
+}
+
+.topic-text p {
+  font-size: 0.95rem;
+  margin: 0;
+  color: var(--muted);
+}
+
+.chevron {
+  flex-shrink: 0;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .card.topic:hover {
+    box-shadow: inset 0 0 0 2px var(--teal), 0 4px 0 var(--teal-dark);
+  }
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.stat {
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  padding: 0.5rem 0.875rem;
+  font-weight: 700;
+}
+
+/* Forms */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem;
+  font-family: inherit;
+  font-size: 16px; /* 16px stops iOS Safari from zooming in on focus */
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+}
+
+input:focus {
+  border-color: var(--blue);
+}
+
+/* Plain buttons: teal primary with a 3D "pressed" look (legacy pages; new code uses .btn). */
+
+button {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-radius: 14px;
+  background: var(--teal);
+  color: var(--teal-ink);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--teal-dark);
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+/* aria-disabled: locked controls that keep tappable content (quiz options after checking, F3). */
+button:active:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--teal-dark);
+}
+
+button:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  box-shadow: 0 4px 0 var(--line);
+  cursor: not-allowed;
+}
+
+/* Text-style button: no shadow, no full width, no press movement */
+
+button.link {
+  width: auto;
+  min-height: 44px;
+  padding: 0.5rem 0;
+  background: none;
+  color: var(--teal);
+  box-shadow: none;
+}
+
+button.link:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Quiz options: dark surface, outlined, light 3D shadow */
+
+.options {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.options button {
+  width: 100%;
+  min-height: 56px;
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--line);
+  box-shadow: 0 3px 0 var(--line);
+}
+
+.options button:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.options button.selected {
+  border-color: var(--blue);
+  background: rgba(47, 179, 255, 0.1);
+  box-shadow: 0 3px 0 var(--blue-dark);
+}
+
+.options button.correct {
+  border-color: var(--teal);
+  background: var(--green-bg);
+  box-shadow: 0 3px 0 var(--teal-dark);
+}
+
+.options button.wrong {
+  border-color: var(--red);
+  background: var(--red-bg);
+  color: var(--red);
+  box-shadow: 0 3px 0 var(--red-dark);
+}
+
+/* Quiz: header with close link and progress bar, prompt, fixed action bar */
+
+.quiz {
+  padding-bottom: calc(9rem + 30vh + env(safe-area-inset-bottom)); /* clears the tallest fixed action bar */
+}
+
+.quiz-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.quiz-close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  font-size: 1.5rem;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 12px;
+}
+
+.quiz-progress {
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.quiz-progress::-webkit-progress-bar {
+  background: var(--surface-2);
+  border-radius: 999px;
+}
+
+.quiz-progress::-webkit-progress-value {
+  background: var(--teal);
+  border-radius: 999px;
+  transition: width 200ms ease;
+}
+
+.quiz-progress::-moz-progress-bar {
+  background: var(--teal);
+  border-radius: 999px;
+}
+
+.quiz-prompt {
+  font-size: 1.35rem;
+  line-height: 1.35;
+  margin: 0 0 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: var(--bg);
+  border-top: 2px solid var(--line);
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.action-bar.is-correct {
+  background: var(--green-bg);
+  border-top-color: var(--teal-dark);
+}
+
+.action-bar.is-wrong {
+  background: var(--red-bg);
+  border-top-color: var(--red-dark);
+}
+
+.action-bar-inner {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.feedback-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.action-bar.is-correct .feedback-title {
+  color: var(--teal);
+}
+
+.action-bar.is-wrong .feedback-title {
+  color: var(--red);
+}
+
+.feedback-text {
+  margin: 0 0 0.875rem;
+  color: var(--text);
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.action-bar.is-wrong .feedback-text {
+  color: #ffb4b7;
+}
+
+button.btn-danger {
+  background: var(--red);
+  color: var(--red-ink);
+  box-shadow: 0 4px 0 var(--red-dark);
+}
+
+button.btn-danger:active:not(:disabled) {
+  box-shadow: 0 2px 0 var(--red-dark);
+}
+
+/* Lesson complete */
+
+.lesson-done {
+  text-align: center;
+  margin-top: 2rem;
+}
+
+.lesson-done-icon {
+  font-size: 3rem;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+/* Link styled as the primary button */
+
+.btn-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: var(--teal);
+  color: var(--teal-ink);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 0 var(--teal-dark);
+  margin-top: 1rem;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.btn-link:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--teal-dark);
+}
+
+/* Status text */
+
+.error {
+  color: var(--red);
+}
+
+.ok {
+  color: var(--teal);
+  font-weight: 700;
+}
+
+/* ---------- Profile page ---------- */
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.profile-title {
+  margin-bottom: 0;
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line), 0 4px 0 var(--line);
+}
+
+.profile-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.profile-email {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.profile-stat {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line), 0 4px 0 var(--line);
+}
+
+.profile-stat dt {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.profile-stat dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0.375rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-stat-streak dd {
+  color: var(--orange);
+}
+
+.profile-stat-xp dd {
+  color: var(--gold);
+}
+
+.profile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0.5rem 0.25rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line), 0 4px 0 var(--line);
+}
+
+.profile-row-label {
+  font-weight: 700;
+}
+
+.profile-logout {
+  margin-top: 0.5rem;
+}
+
+/* Reduced motion: no transforms or transitions. Never lay out with transform, because this
+   block removes every transform. Animations are switched off per component. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Wider screens (tablet and desktop) */
+
+@media (min-width: 640px) {
+  main {
+    max-width: 720px;
+    padding: 1.5rem;
+    padding-top: calc(1.5rem + env(safe-area-inset-top));
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+
+  main.shell-main {
+    padding-top: 0.5rem;
+  }
+
+  .card {
+    padding: 1.5rem;
+  }
+
+  h1 {
+    font-size: 1.85rem;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .stats {
+    gap: 1rem;
+  }
+}

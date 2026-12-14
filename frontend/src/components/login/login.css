@@ -1,0 +1,697 @@
+/* Login screen building blocks.
+   Every class starts with login-, and every rule is scoped under .login-screen so the
+   global button, input and h1 rules in index.css do not leak in. The resets below
+   undo those global rules; variant classes are written with the same scope so they win. */
+
+.login-screen {
+  --login-bg: #05070d;
+  --login-teal: #00ffa3;
+  --login-blue: #00c2ff;
+  --login-violet: #7c3aed;
+  --login-dark-btn: #1b1b20;
+  --login-muted: #8a8f98;
+  --login-radius: 14px;
+  --login-btn-h: 52px;
+  --login-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --login-lang-top: calc(12px + env(safe-area-inset-top));
+
+  min-height: 100dvh;
+  background: var(--login-bg);
+  color: #fff;
+  font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Global resets (index.css styles every button, input and h1) ---------- */
+
+.login-screen button {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 160ms ease, opacity 160ms ease;
+}
+
+.login-screen button:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.login-screen button:disabled {
+  background: none;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.login-screen input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.login-screen input:focus {
+  outline: none;
+}
+
+.login-screen h1 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+/* ---------- Frame: phone-width column, centred on wider screens ---------- */
+
+.login-screen .login-frame {
+  position: relative;
+  max-width: 430px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  /* clip, not hidden: overflow: hidden still makes the frame a scroll container, so focus()
+     could scroll it programmatically and the offset would stick (toast off-screen, logo too
+     high). hidden stays as the fallback for browsers without clip support. */
+  overflow: hidden;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+}
+
+/* ---------- Background: aurora, curtains, stars, fade ---------- */
+
+.login-screen .login-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.login-screen .login-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  will-change: transform;
+}
+
+.login-screen .login-blob-teal {
+  width: 120%;
+  height: 34%;
+  top: -12%;
+  left: -35%;
+  background: radial-gradient(closest-side, rgba(0, 255, 163, 0.85), rgba(0, 255, 163, 0));
+  animation: login-drift-a 18s ease-in-out infinite alternate;
+}
+
+.login-screen .login-blob-blue {
+  width: 110%;
+  height: 32%;
+  top: -10%;
+  right: -40%;
+  background: radial-gradient(closest-side, rgba(0, 194, 255, 0.8), rgba(0, 194, 255, 0));
+  animation: login-drift-b 22s ease-in-out infinite alternate;
+}
+
+.login-screen .login-blob-violet {
+  width: 130%;
+  height: 30%;
+  top: 10%;
+  left: -20%;
+  background: radial-gradient(closest-side, rgba(124, 58, 237, 0.7), rgba(124, 58, 237, 0));
+  animation: login-drift-c 26s ease-in-out infinite alternate;
+}
+
+/* Thin vertical "curtains" that make the glow read as an aurora. */
+.login-screen .login-curtains {
+  position: absolute;
+  top: -4%;
+  left: -10%;
+  width: 120%;
+  height: 38%;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(0, 255, 163, 0) 0 14px,
+    rgba(0, 255, 163, 0.16) 14px 17px,
+    rgba(0, 194, 255, 0) 17px 31px,
+    rgba(0, 194, 255, 0.12) 31px 33px
+  );
+  filter: blur(3px);
+  transform: skewX(-12deg);
+  -webkit-mask-image: radial-gradient(ellipse 60% 60% at 45% 30%, #000 0%, transparent 75%);
+          mask-image: radial-gradient(ellipse 60% 60% at 45% 30%, #000 0%, transparent 75%);
+  opacity: 0.9;
+  animation: login-shimmer 14s ease-in-out infinite alternate;
+}
+
+.login-screen .login-stars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 70%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
+}
+
+/* Fades the sky into black by the middle of the screen. */
+.login-screen .login-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(5, 7, 13, 0) 0%,
+    rgba(5, 7, 13, 0.35) 24%,
+    rgba(5, 7, 13, 0.85) 40%,
+    var(--login-bg) 52%
+  );
+}
+
+@keyframes login-drift-a { to { transform: translate(14%, 6%) scale(1.08); } }
+@keyframes login-drift-b { to { transform: translate(-12%, 8%) scale(1.05); } }
+@keyframes login-drift-c { to { transform: translate(8%, -6%) scale(1.1); } }
+@keyframes login-shimmer { to { transform: skewX(-6deg) translateX(6%); opacity: 0.6; } }
+@keyframes login-pop { from { transform: scale(0.7); opacity: 0; } }
+
+/* ---------- Bottom area: brand and actions (thumb zone) ---------- */
+
+.login-screen .login-bottom {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  padding: 0 20px max(12px, env(safe-area-inset-bottom));
+}
+
+.login-screen .login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+/* Byte's square face (ByteFace) fills the tile; the glow sits on the tile, not the SVG. */
+.login-screen .login-logo {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #071318;
+  box-shadow: 0 6px 24px rgba(0, 255, 163, 0.25);
+}
+
+.login-screen .login-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Byte and a short line above the brand row (landing and sign-in screens). Static: no bounce. */
+.login-screen .login-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+  text-align: center;
+}
+
+.login-screen .login-hero .byte {
+  flex-shrink: 0;
+}
+
+.login-screen .login-hero-line {
+  margin: 0;
+  max-width: 320px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #aeb4bd;
+}
+
+.login-screen .login-app-name {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+}
+
+/* "Back" sits in the brand row and appears only in email mode, so the layout never jumps. */
+.login-screen .login-back {
+  margin-left: auto;
+  padding: 0 4px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(8px);
+  transition: opacity 220ms var(--login-ease), transform 320ms var(--login-ease), visibility 0s linear 320ms;
+}
+
+.login-screen .login-frame.login-email-mode .login-back {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 320ms var(--login-ease), transform 420ms var(--login-ease), visibility 0s;
+}
+
+/* Both panels share one grid cell, so switching never changes the layout height. */
+.login-screen .login-panels {
+  position: relative;
+  display: grid;
+}
+
+.login-screen .login-panel {
+  grid-area: 1 / 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px; /* room for the "Last used" badge between buttons */
+  transition: opacity 320ms var(--login-ease), transform 420ms var(--login-ease), visibility 0s linear 0s;
+}
+
+.login-screen .login-panel[data-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 220ms var(--login-ease), transform 320ms var(--login-ease), visibility 0s linear 320ms;
+}
+
+.login-screen .login-options[data-hidden="true"] {
+  transform: translateY(-12px);
+}
+
+.login-screen .login-email[data-hidden="true"] {
+  transform: translateY(28px);
+}
+
+/* A hidden email panel taller than the options (register mode or an error message) must not
+   size the shared grid cell, or the brand row would sit too high in options mode. Taken out of
+   the flow and anchored to the bottom, it can only overlap upwards, never past the frame. */
+.login-screen .login-panels .login-email[data-hidden="true"] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* ---------- Buttons ---------- */
+
+.login-screen .login-btn {
+  position: relative;
+  width: 100%;
+  height: var(--login-btn-h);
+  border: none;
+  border-radius: var(--login-radius);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 160ms ease, opacity 160ms ease;
+}
+
+.login-screen .login-btn:focus-visible {
+  outline: 3px solid var(--login-blue);
+  outline-offset: 2px;
+}
+
+.login-screen button.login-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* "Continue with Google" is a link (ADR 0010): look like the buttons, no underline. */
+.login-screen a.login-btn {
+  box-sizing: border-box;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.login-screen a.login-btn:active:not([aria-disabled='true']) {
+  transform: scale(0.98);
+}
+
+/* Busy while the availability check or the code exchange runs. */
+.login-screen a.login-btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+/* Icon sits 18 px from the left edge, vertically centred without transform
+   (index.css removes transforms under reduced motion). */
+.login-screen .login-btn-icon {
+  position: absolute;
+  left: 18px;
+  top: 0;
+  bottom: 0;
+  margin: auto 0;
+  height: 20px;
+  display: block;
+}
+
+.login-screen .login-btn-light {
+  background: #fff;
+  color: #0b0b0f;
+}
+
+.login-screen .login-btn-light:disabled {
+  background: #fff;
+}
+
+.login-screen .login-btn-light:active:not(:disabled) {
+  background: #ececf0;
+}
+
+.login-screen .login-btn-dark {
+  background: var(--login-dark-btn);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.login-screen .login-btn-dark:active:not(:disabled) {
+  background: #24242b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.login-screen .login-btn-dark:disabled {
+  background: var(--login-dark-btn);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* "Last used" badge in the top-right corner of a button. */
+.login-screen .login-badge {
+  position: absolute;
+  top: -8px;
+  right: 14px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #fff;
+  color: #05070d;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px var(--login-bg), 0 2px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: login-pop 260ms var(--login-ease);
+}
+
+/* Text-style buttons: no background, no shadow, no press movement. */
+.login-screen .login-text-btn,
+.login-screen .login-switch {
+  height: 40px;
+  background: none;
+  border: none;
+  color: var(--login-muted);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.login-screen .login-text-btn:focus-visible,
+.login-screen .login-switch:focus-visible {
+  outline: 2px solid var(--login-blue);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* "No account? Create one" link under the email submit button. */
+.login-screen .login-switch {
+  align-self: center;
+}
+
+/* In sign-in mode the email panel (two fields + submit) is exactly as tall as the three option
+   buttons, so opening it never moves the brand row. The switch link therefore hangs below the
+   panel, in the spot of the legal line, which is hidden while the email panel is open. */
+.login-screen .login-email {
+  position: relative;
+}
+
+.login-screen .login-email .login-switch {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
+}
+
+/* While the email panel is hidden (and shifted down by its translateY), the hanging switch link
+   must not add height or overflow below the frame. */
+.login-screen .login-email[data-hidden="true"] .login-switch {
+  display: none;
+}
+
+.login-screen .login-frame.login-email-mode .login-legal {
+  visibility: hidden;
+}
+
+/* ---------- Email form ---------- */
+
+.login-screen .login-email {
+  margin: 0;
+}
+
+.login-screen .login-field {
+  width: 100%;
+  height: var(--login-btn-h);
+  padding: 0 16px;
+  border-radius: var(--login-radius);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--login-dark-btn);
+  color: #fff;
+  font-size: 16px; /* 16px stops iOS from zooming in */
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.login-screen .login-field::placeholder {
+  color: #6b7079;
+}
+
+.login-screen .login-field:focus {
+  border-color: rgba(0, 194, 255, 0.7);
+  box-shadow: 0 0 0 3px rgba(0, 194, 255, 0.18);
+}
+
+/* Inline error text for the email form. */
+.login-screen .login-alert {
+  margin: 0;
+  font-size: 14px;
+  color: #ff8a8a;
+  line-height: 1.35;
+}
+
+/* ---------- Legal line ---------- */
+
+.login-screen .login-legal {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--login-muted);
+}
+
+.login-screen .login-legal a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.login-screen .login-legal a:active {
+  color: #c4c8cf;
+}
+
+/* ---------- Register mode (sign-up) ----------
+   Everything here is scoped to .login-email-register or to classes that only register renders
+   (login-field-group, login-label, login-hint, login-register-*), so sign-in keeps its rendering.
+   Press feedback uses translateY; index.css removes all transforms under reduced motion. */
+
+/* Each field and its label: a column, so the visible label sits above the input. */
+.login-screen .login-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-screen .login-label {
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #aeb4bd;
+}
+
+.login-screen .login-hint {
+  margin: 0;
+  padding-left: 4px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--login-muted);
+}
+
+/* Byte, greeting and short line at the top of the form. */
+.login-screen .login-register-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  text-align: center;
+}
+
+.login-screen .login-register-head .byte {
+  flex-shrink: 0;
+}
+
+.login-screen .login-register-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+}
+
+.login-screen .login-register-line {
+  margin: 0;
+  max-width: 320px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #aeb4bd;
+}
+
+/* Clearer focus ring than sign-in. */
+.login-screen .login-email-register .login-field:focus {
+  border-color: var(--login-blue);
+  box-shadow: 0 0 0 3px rgba(0, 194, 255, 0.45);
+}
+
+/* Primary action: the app's 3D green button (same colours as .btn-teal in index.css). */
+.login-screen .login-email-register .login-btn-teal {
+  background: var(--teal);
+  color: var(--teal-ink);
+  box-shadow: 0 5px 0 var(--teal-dark);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.login-screen .login-email-register .login-btn-teal:active:not(:disabled) {
+  transform: translateY(3px);
+  background: var(--teal);
+  box-shadow: 0 2px 0 var(--teal-dark);
+}
+
+.login-screen .login-email-register .login-btn-teal:disabled {
+  background: var(--teal);
+  box-shadow: 0 5px 0 var(--teal-dark);
+}
+
+/* "Already have an account? Sign in": full-width secondary button, not a text link. */
+.login-screen .login-email-register .login-switch-secondary {
+  position: static;
+  align-self: stretch;
+  width: 100%;
+  height: var(--login-btn-h);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--login-radius);
+  background: var(--login-dark-btn);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.login-screen .login-email-register .login-switch-secondary:active {
+  background: #24242b;
+}
+
+/* Error text in the app's wrong-answer style (red on red-tinted panel, as in the quiz). */
+.login-screen .login-email-register .login-alert {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--red-bg);
+  color: var(--red);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 2px var(--red-dark);
+}
+
+/* ---------- Accessibility and feedback ---------- */
+
+.login-screen .login-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* RU / EN switch (src/i18n/LanguageSwitch), top right inside the safe area. It is positioned
+   absolutely, so it never changes the height of the frame or the position of the brand row. */
+.login-screen .login-lang {
+  position: absolute;
+  z-index: 6;
+  top: var(--login-lang-top);
+  right: 16px;
+}
+
+/* Small confirmation message (demo only: there is no real sign-in).
+   Centred with left/right/margin instead of translate(-50%), so it stays centred
+   when index.css removes transforms under reduced motion. It sits 8 px below the 44 px
+   language switch, so even a long English text can never overlap it. */
+.login-screen .login-toast {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--login-lang-top) + 44px + 8px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  transform: translateY(-8px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(27, 27, 32, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 300ms var(--login-ease);
+}
+
+.login-screen .login-toast.login-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-screen *,
+  .login-screen *::before,
+  .login-screen *::after {
+    animation: none !important;
+    transition-duration: 0ms !important;
+  }
+}

@@ -1,0 +1,71 @@
+/* Practice tab (ADR 0006 point 1). Layout uses normal flow only. Press effects are decorative;
+   index.css removes every transform under reduced motion. */
+
+.practice-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* Large 3D link cards: teal for mistakes, blue for flashcards */
+
+.practice-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 140px;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.practice-card:active {
+  transform: translateY(3px);
+}
+
+.practice-card-teal {
+  background: var(--teal);
+  color: var(--teal-ink);
+  box-shadow: 0 6px 0 var(--teal-dark);
+}
+
+.practice-card-teal:active {
+  box-shadow: 0 3px 0 var(--teal-dark);
+}
+
+.practice-card-blue {
+  background: var(--blue);
+  color: #03213a;
+  box-shadow: 0 6px 0 var(--blue-dark);
+}
+
+.practice-card-blue:active {
+  box-shadow: 0 3px 0 var(--blue-dark);
+}
+
+.practice-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.practice-card-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.practice-card-subtitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.practice-byte {
+  flex-shrink: 0;
+}

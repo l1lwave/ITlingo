@@ -1,0 +1,405 @@
+/* Exercise types of the lesson (ADR 0007, ADR 0008): LISTEN player, TRANSLATE and TRANSCRIBE answer
+   fields, WORD_BANK tiles and MATCH pairs.
+   Lives inside .quiz-screen (pages/quiz.css) and follows its dark 3D style.
+   Transforms only for press feedback, never for layout (reduced motion removes all transforms). */
+
+/* LISTEN: play card */
+
+.exercise-listen {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.quiz-screen .exercise-play {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #04263b;
+  box-shadow: 0 5px 0 var(--blue-dark);
+  cursor: pointer;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.quiz-screen .exercise-play:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--blue-dark);
+}
+
+.exercise-listen.is-speaking .exercise-play {
+  box-shadow: 0 5px 0 var(--blue-dark), 0 0 0 6px rgba(47, 179, 255, 0.25);
+}
+
+.exercise-listen-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.exercise-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.quiz-screen .exercise-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--blue);
+  box-shadow: inset 0 0 0 2px var(--line);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* Fallback without speechSynthesis, and the transcript after checking */
+
+.exercise-passage {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line);
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.exercise-transcript {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.exercise-transcript summary {
+  min-height: 32px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.exercise-transcript p {
+  margin: 6px 0 0;
+  color: var(--text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* TRANSLATE: answer field. Three rows keep the check button visible above a mobile keyboard;
+   16 px+ text stops iOS from zooming in on focus. */
+
+.quiz-screen .exercise-answer {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  max-height: 40dvh;
+  margin: 22px 0 0;
+  padding: 14px 16px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--line);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  resize: none;
+}
+
+.quiz-screen .exercise-answer::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.quiz-screen .exercise-answer:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+
+.quiz-screen .exercise-answer:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.quiz-screen .exercise-answer[readonly] {
+  color: var(--muted);
+}
+
+/* TRANSLATE result inside the quiz panel */
+
+.exercise-score {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.exercise-article-hint {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: inherit;
+}
+
+.exercise-answers {
+  margin: 8px 0 0;
+}
+
+.exercise-answers dt {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.exercise-answers dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Shared tile of WORD_BANK (ADR 0008). Sized by its text; long words wrap inside the tile. */
+
+.quiz-screen .exercise-tile {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--line), 0 3px 0 var(--line);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.quiz-screen .exercise-tile:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 0 0 2px var(--line), 0 1px 0 var(--line);
+}
+
+.quiz-screen .exercise-tile:disabled {
+  background: var(--surface);
+  color: var(--muted);
+  cursor: default;
+}
+
+/* A placed tile's place in the bank: same size, no text visible. */
+.quiz-screen .exercise-tile.is-slot {
+  background: var(--surface-2, var(--line));
+  color: transparent;
+  box-shadow: none;
+  cursor: default;
+  user-select: none;
+}
+
+/* WORD_BANK: answer row (ruled lines) above the bank */
+
+.exercise-wb-answer-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.exercise-wb-answer,
+.exercise-wb-bank {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exercise-wb-answer {
+  align-self: stretch;
+  align-content: flex-start;
+  min-height: 108px;
+  padding: 6px 0 10px;
+  /* Two ruled lines, one per row of tiles (54 px each). */
+  background: repeating-linear-gradient(to bottom, transparent 0 52px, var(--line) 52px 54px);
+}
+
+.exercise-wb-empty {
+  align-self: center;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.exercise-wb-bank {
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.quiz-screen .exercise-link-btn {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--blue);
+  box-shadow: inset 0 0 0 2px var(--line);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.quiz-screen .exercise-link-btn.is-hidden {
+  visibility: hidden;
+}
+
+/* TRANSCRIBE without speechSynthesis */
+
+.exercise-no-speech {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* MATCH: two equal columns of items. minmax(0, 1fr) lets long items wrap instead of overflowing.
+   Each list is a subgrid over the same rows (span set inline), so a row is as tall as its tallest item
+   and the two sides line up. */
+
+.exercise-match-hint {
+  margin-top: 14px;
+}
+
+.exercise-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 12px;
+  margin-top: 14px;
+}
+
+.exercise-match-col {
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exercise-match-col li {
+  display: flex;
+  min-width: 0;
+}
+
+.quiz-screen .exercise-match-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--line), 0 4px 0 var(--line);
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.quiz-screen .exercise-match-item.is-text {
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+}
+
+.quiz-screen .exercise-match-item:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 0 0 2px var(--line), 0 2px 0 var(--line);
+}
+
+.quiz-screen .exercise-match-item.is-active {
+  background: rgba(47, 179, 255, 0.1);
+  box-shadow: inset 0 0 0 2px var(--blue), 0 4px 0 var(--blue-dark);
+}
+
+.quiz-screen .exercise-match-item.is-paired {
+  box-shadow: inset 0 0 0 2px var(--teal), 0 4px 0 var(--teal-dark);
+}
+
+.quiz-screen .exercise-match-item:disabled {
+  background: var(--surface);
+  color: var(--text);
+  cursor: default;
+}
+
+.exercise-match-text {
+  min-width: 0;
+}
+
+.exercise-match-num {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: var(--teal-ink);
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+}

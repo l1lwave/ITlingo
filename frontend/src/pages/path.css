@@ -1,0 +1,370 @@
+/* Learning path, home screen (mock screen 1, ADR 0004).
+   Layout uses normal flow and grid only. The zigzag shifts a node with relative `left`, and the
+   node ring is absolutely positioned inside its node. Never use transform for layout: index.css
+   removes every transform under reduced motion. The bubble bob and the press effect are decorative. */
+
+.path-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* Current-topic banner (teal 3D card) */
+
+.path-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--teal);
+  color: var(--teal-ink);
+  box-shadow: 0 5px 0 var(--teal-dark);
+  text-decoration: none;
+  /* The banner is a button that opens the topic picker: reset native button styling. */
+  width: 100%;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.path-banner:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--teal-dark);
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.path-banner-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.path-banner-title {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* Topic picker: opened from the banner, lists every topic of the course in path order */
+
+.path-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.path-picker[hidden] {
+  display: none;
+}
+
+.path-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.path-picker-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.path-picker-close {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--teal);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Scrolls inside the panel so a long course never pushes the path off screen */
+
+.path-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.path-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.path-picker-item--current {
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+
+.path-picker-title-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.path-picker-progress {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.path-picker-progress-done,
+.path-picker-progress-started {
+  color: var(--teal);
+}
+
+/* Path: three columns, the node in the middle; Byte takes a side column */
+
+.path-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.path-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr);
+  align-items: center;
+}
+
+.path-row + .path-row {
+  margin-top: 18px;
+}
+
+/* Theme divider between lesson groups: a rule on both sides of the label. The row spacing rule
+   above does not reach across a divider, so the divider sets its own margins. */
+
+.path-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.path-divider:first-child {
+  margin-top: 0;
+}
+
+.path-divider::before,
+.path-divider::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--line);
+}
+
+.path-divider-label {
+  min-width: 0;
+  text-align: center;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.path-cell {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  left: var(--offset, 0px);
+}
+
+.path-byte {
+  align-self: center;
+  justify-self: center;
+}
+
+.path-byte-left {
+  grid-column: 1;
+}
+
+.path-byte-right {
+  grid-column: 3;
+}
+
+/* "START" bubble above the current node */
+
+.path-bubble {
+  position: relative;
+  margin-bottom: 14px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 2px var(--line);
+  animation: path-bob 1.6s ease-in-out infinite;
+}
+
+.path-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  margin-left: -8px;
+  border: 8px solid transparent;
+  border-bottom: 0;
+  border-top-color: var(--line);
+}
+
+@keyframes path-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Round nodes */
+
+.path-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  text-decoration: none;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.path-node:active {
+  transform: translateY(3px);
+}
+
+.path-node-done,
+.path-node-started {
+  background: var(--teal);
+  color: var(--teal-ink);
+  box-shadow: 0 7px 0 var(--teal-dark);
+}
+
+.path-node-new {
+  background: var(--surface-2);
+  color: var(--muted);
+  box-shadow: 0 7px 0 var(--line);
+}
+
+.path-node-done:active,
+.path-node-started:active {
+  box-shadow: 0 4px 0 var(--teal-dark);
+}
+
+.path-node-new:active {
+  box-shadow: 0 4px 0 var(--line);
+}
+
+/* Current node always uses the teal look, even while its state is new (0 correct).
+   Declared after the state rules so it wins at equal specificity. */
+
+.path-node--current {
+  background: var(--teal);
+  color: var(--teal-ink);
+  box-shadow: 0 7px 0 var(--teal-dark);
+}
+
+.path-node--current:active {
+  box-shadow: 0 4px 0 var(--teal-dark);
+}
+
+/* Progress ring around the current node: conic fill by correct / total, masked into a ring */
+
+.path-ring {
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--teal) var(--pct, 0%),
+    var(--line) var(--pct, 0%)
+  );
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+          mask: radial-gradient(circle closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  pointer-events: none;
+}
+
+/* Topic snake (TopicSnakePage, F5): header, back link, numbered nodes and fixed zigzag positions.
+   The offsets match OFFSETS in TopicsPage; they are classes, not inline styles. */
+
+.snake-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.snake-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--teal);
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.snake-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.snake-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.snake-node-number {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.path-cell--shift-0 { --offset: 0px; }
+.path-cell--shift-1 { --offset: 56px; }
+.path-cell--shift-2 { --offset: 80px; }
+.path-cell--shift-3 { --offset: 40px; }
+.path-cell--shift-4 { --offset: -40px; }
+.path-cell--shift-5 { --offset: -72px; }
+.path-cell--shift-6 { --offset: -40px; }

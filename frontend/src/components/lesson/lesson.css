@@ -1,0 +1,254 @@
+/* Lesson-complete (mock screen 4) and streak (mock screen 3) screens. Full screen, inside <main>.
+   Shared by LessonComplete.tsx and StreakScreen.tsx. */
+
+.lesson-complete,
+.streak-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Same height rule as .quiz-screen: the footer sits at the bottom of the screen. */
+  min-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .lesson-complete,
+  .streak-screen {
+    min-height: calc(100dvh - 3rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+
+.lesson-footer {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 1.5rem;
+}
+
+/* Lesson complete */
+
+.lesson-complete {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Byte plus its confetti. The box is fixed (260x220) and Byte (200x200) is centred in it, so the
+   confetti can only sit around Byte and never reaches the title, subtitle or stat cards below. */
+.lesson-hero {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 260px;
+  max-width: 100%;
+  height: 220px;
+  margin-top: 2rem;
+  overflow: visible;
+}
+
+.lesson-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lesson-confetti span {
+  position: absolute;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0.9;
+}
+
+/* Static pieces inside the hero box: position, colour and tilt (rotate is not touched by reduced motion). */
+.lesson-confetti span:nth-child(1) { left: 3%; top: 8%; background: #14d3a0; rotate: 20deg; }
+.lesson-confetti span:nth-child(2) { left: 12%; top: 0%; background: #ffcb3d; rotate: -30deg; }
+.lesson-confetti span:nth-child(3) { left: 86%; top: 4%; background: #2fb3ff; rotate: 40deg; }
+.lesson-confetti span:nth-child(4) { left: 93%; top: 18%; background: #ff9a1f; rotate: -15deg; }
+.lesson-confetti span:nth-child(5) { left: 5%; top: 50%; background: #ff7b9c; rotate: 60deg; }
+.lesson-confetti span:nth-child(6) { left: 91%; top: 60%; background: #14d3a0; rotate: -50deg; }
+.lesson-confetti span:nth-child(7) { left: 46%; top: 0%; background: #ff7b9c; rotate: 10deg; }
+
+.lesson-complete .lesson-title {
+  margin: 10px 0 0;
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  background: linear-gradient(90deg, var(--teal), var(--blue));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lesson-subtitle {
+  margin: 8px 10px 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.lesson-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin: 26px 0 0;
+}
+
+.lesson-stat {
+  overflow: hidden;
+  border: 2px solid;
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.lesson-stat dt {
+  padding: 6px 4px;
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.lesson-stat dd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 4px 14px;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.lesson-stat.is-gold { border-color: var(--gold); }
+.lesson-stat.is-gold dt { background: var(--gold); }
+.lesson-stat.is-gold dd { color: var(--gold); }
+
+.lesson-stat.is-teal { border-color: var(--teal); }
+.lesson-stat.is-teal dt { background: var(--teal); }
+.lesson-stat.is-teal dd { color: var(--teal); }
+
+.lesson-stat.is-blue { border-color: var(--blue); }
+.lesson-stat.is-blue dt { background: var(--blue); }
+.lesson-stat.is-blue dd { color: var(--blue); }
+
+/* Streak */
+
+.streak-hero {
+  position: relative;
+  flex-shrink: 0;
+  width: 230px;
+  height: 276px;
+  margin: 1rem auto 0;
+}
+
+.streak-flame {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.streak-byte {
+  position: absolute;
+  left: 30px;
+  top: 62px;
+}
+
+.streak-number {
+  margin: 0;
+  font-size: clamp(88px, 30vw, 118px);
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -4px;
+  background: linear-gradient(180deg, #ffe066 0%, var(--orange) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.streak-screen .streak-title {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.streak-hint {
+  margin: 14px 10px 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.streak-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: 100%;
+  margin: 30px 0 0;
+  padding: 16px 12px;
+  list-style: none;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.streak-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.streak-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.streak-day.is-today .streak-label {
+  color: var(--orange);
+}
+
+.streak-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 36px;
+}
+
+/* The band joins neighbouring done days into one orange pill; the dot sits on top of it. */
+.streak-band {
+  position: absolute;
+  inset: 0;
+}
+
+.streak-day.is-done .streak-band {
+  background: linear-gradient(90deg, #ffb340, var(--orange));
+}
+
+.streak-day.is-start .streak-band {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+
+.streak-day.is-end .streak-band {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+
+.streak-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: #3a1a00;
+}
+
+.streak-day.is-done .streak-dot {
+  background: transparent;
+}
