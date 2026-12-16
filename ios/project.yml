@@ -23,6 +23,7 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
           NSAllowsArbitraryLoads: false
+        NSLocalNetworkUsageDescription: ITlingo connects to your local ITlingo server on your Mac.
         UIAppFonts:
           - Inter-Regular.ttf
           - Inter-SemiBold.ttf
