@@ -8,6 +8,8 @@ struct ITlingoApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(session)
+                .preferredColorScheme(.dark)
+                .tint(Palette.teal)
         }
     }
 }
@@ -29,9 +31,11 @@ struct MainTabView: View {
     var body: some View {
         TabView {
             TopicsView()
-                .tabItem { Label(tr("Темы", "Topics"), systemImage: "book") }
+                .tabItem { Label(tr("Темы", "Topics"), systemImage: "book.fill") }
             ProfileView()
-                .tabItem { Label(tr("Профиль", "Profile"), systemImage: "person") }
+                .tabItem { Label(tr("Профиль", "Profile"), systemImage: "person.fill") }
         }
+        .toolbarBackground(Palette.surface, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
     }
 }
