@@ -32,7 +32,7 @@ struct LoginView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     SecureField(tr("Пароль", "Password"), text: $password)
-                        .textContentType(isRegister ? .newPassword : .password)
+                        // Password AutoFill bar blocks typing in the simulator; autofill is not needed for the first version.
                 }
 
                 Section(tr("Сервер", "Server")) {
