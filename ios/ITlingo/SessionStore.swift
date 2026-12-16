@@ -1,50 +1,128 @@
 import Foundation
 import Security
+import Combine
 
-// Keeps the signed-in user and the server address. The session (token included) is stored in the
-// Keychain, never in UserDefaults or in files.
+// Courses load state, the same three states as the web CourseProvider.
+enum CourseStatus: Equatable {
+    case loading, ready, unavailable
+}
+
+// Keeps the signed-in user, stats, courses and the server address. The session (token included) is
+// stored in the Keychain, never in UserDefaults or in files.
 @MainActor
 final class SessionStore: ObservableObject {
     static let defaultServer = "http://localhost:8081"
+    private static let courseKey = "itlingo.course"
+    private static let lastMethodKey = "itlingo.lastLoginMethod"
 
     @Published private(set) var auth: AuthResponse?
+    @Published private(set) var stats: Stats?
+    @Published private(set) var courses: [CourseView] = []
+    @Published private(set) var courseStatus: CourseStatus = .loading
+    @Published private(set) var courseSlug: String?
     @Published var serverURL: String {
         didSet {
             UserDefaults.standard.set(serverURL, forKey: "serverURL")
-            if let url = URL(string: serverURL) { api.baseURL = url }
+            if let url = SessionStore.serverBaseURL(from: serverURL) { api.baseURL = url }
         }
     }
 
     let api: APIClient
 
+    // Turns the address typed in the login screen into a base URL. A bare host gets a scheme:
+    // http for localhost and IP addresses, https for names such as an ngrok domain.
+    // Returns nil when the text is not a usable http(s) address, so the app never requests a relative URL.
+    static func serverBaseURL(from text: String) -> URL? {
+        var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        if !value.contains("://") {
+            let host = value.split(separator: ":").first.map(String.init) ?? value
+            let isLocal = host == "localhost" || host.first?.isNumber == true
+            value = (isLocal ? "http://" : "https://") + value
+        }
+        guard let url = URL(string: value),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              url.host?.isEmpty == false else { return nil }
+        return url
+    }
+
     init() {
         let saved = UserDefaults.standard.string(forKey: "serverURL") ?? SessionStore.defaultServer
         serverURL = saved
-        api = APIClient(baseURL: URL(string: saved) ?? URL(string: SessionStore.defaultServer)!)
+        api = APIClient(baseURL: SessionStore.serverBaseURL(from: saved)
+                        ?? SessionStore.serverBaseURL(from: SessionStore.defaultServer)!)
+        courseSlug = UserDefaults.standard.string(forKey: SessionStore.courseKey)
         if let data = Keychain.load(account: "session"),
            let saved = try? JSONDecoder().decode(AuthResponse.self, from: data) {
             api.token = saved.token
             auth = saved
+            Task { await refreshStats() }
         }
     }
 
+    // The course the screens work with: the stored one, else the first one. Nil unless courses are ready.
+    var course: CourseView? {
+        guard courseStatus == .ready else { return nil }
+        return courses.first { $0.slug == courseSlug } ?? courses.first
+    }
+
+    // Course slug for topic and mistake requests; nil (all topics) when courses are unavailable.
+    var scopeSlug: String? { course?.slug }
+
+    var lastLoginMethod: String? { UserDefaults.standard.string(forKey: SessionStore.lastMethodKey) }
+
     func signIn(email: String, password: String) async throws {
-        let response: AuthResponse = try await api.post(AuthResponse.self, "api/auth/login",
-                                                        body: LoginRequest(email: email, password: password))
+        let response = try await api.post(AuthResponse.self, "api/auth/login",
+                                          body: LoginRequest(email: email, password: password))
+        UserDefaults.standard.set("email", forKey: SessionStore.lastMethodKey)
         store(response)
     }
 
     func register(name: String, email: String, password: String) async throws {
-        let response: AuthResponse = try await api.post(AuthResponse.self, "api/auth/register",
-                                                        body: RegisterRequest(name: name, email: email, password: password))
+        let response = try await api.post(AuthResponse.self, "api/auth/register",
+                                          body: RegisterRequest(name: name, email: email, password: password))
+        UserDefaults.standard.set("email", forKey: SessionStore.lastMethodKey)
         store(response)
     }
 
     func signOut() {
         api.token = nil
         auth = nil
+        stats = nil
         Keychain.delete(account: "session")
     }
+
+    // Loads the stats of the signed-in user. Returns nil when the request fails; the header keeps the last values.
+    @discardableResult
+    func refreshStats() async -> Stats? {
+        guard api.token != nil else { return nil }
+        do {
+            let fresh = try await api.get(Stats.self, "api/me/stats")
+            stats = fresh
+            return fresh
+        } catch {
+            return nil
+        }
+    }
+
+    // Loads the courses for the current interface language; keeps the chosen one if it still exists.
+    func loadCourses() async {
+        do {
+            let items = try await api.get([CourseView].self, "api/courses", query: [langItem])
+            courses = items
+            courseStatus = items.isEmpty ? .unavailable : .ready
+        } catch {
+            courses = []
+            courseStatus = .unavailable
+        }
+    }
+
+    func chooseCourse(_ course: CourseView) {
+        courseSlug = course.slug
+        UserDefaults.standard.set(course.slug, forKey: SessionStore.courseKey)
+    }
+
+    var langItem: URLQueryItem { URLQueryItem(name: "lang", value: APIClient.lang) }
 
     private func store(_ response: AuthResponse) {
         api.token = response.token
@@ -52,6 +130,7 @@ final class SessionStore: ObservableObject {
         if let data = try? JSONEncoder().encode(response) {
             Keychain.save(data, account: "session")
         }
+        Task { await refreshStats() }
     }
 }
 

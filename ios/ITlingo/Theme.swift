@@ -1,7 +1,6 @@
 import SwiftUI
 
 // Design tokens copied from frontend/src/index.css (the dark app style, ADR 0004).
-// Keep the values in sync with the web palette.
 enum Palette {
     static let bg = Color(hex: 0x0E151B)
     static let surface = Color(hex: 0x17212A)
@@ -38,7 +37,7 @@ extension Color {
     }
 }
 
-// Inter, the font of the web app. The weights come from the bundled TTF files (see project.yml).
+// Inter, the font of the web app. The static weights are bundled (see project.yml, UIAppFonts).
 enum AppFont {
     static func inter(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         .custom(postScriptName(weight), size: size)

@@ -14,26 +14,33 @@ struct ITlingoApp: App {
     }
 }
 
-// Shows the login screen until a user is signed in, then the main tabs.
+// Login until a user is signed in, then the three tabs. Switching the interface language rebuilds the
+// tree, so every screen reads its texts again (the web app re-renders the same way).
 struct RootView: View {
     @EnvironmentObject private var session: SessionStore
+    @ObservedObject private var localizer = Localizer.shared
 
     var body: some View {
-        if session.auth == nil {
-            LoginView()
-        } else {
-            MainTabView()
+        Group {
+            if session.auth == nil {
+                LoginView()
+            } else {
+                MainTabView()
+            }
         }
+        .id(localizer.lang)
     }
 }
 
 struct MainTabView: View {
     var body: some View {
         TabView {
-            TopicsView()
-                .tabItem { Label(tr("Темы", "Topics"), systemImage: "book.fill") }
+            TopicsTab()
+                .tabItem { Label(L("nav.path"), systemImage: "house.fill") }
+            PracticeTab()
+                .tabItem { Label(L("nav.practice"), systemImage: "target") }
             ProfileView()
-                .tabItem { Label(tr("Профиль", "Profile"), systemImage: "person.fill") }
+                .tabItem { Label(L("nav.profile"), systemImage: "person.fill") }
         }
         .toolbarBackground(Palette.surface, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
