@@ -1,8 +1,8 @@
 import { NavLink } from 'react-router-dom';
 import { useI18n } from '../../i18n';
-import { HomeIcon, TargetIcon, UserIcon } from '../mascot';
+import { BookIcon, HomeIcon, TargetIcon, UserIcon } from '../mascot';
 
-// Tab bar with Path, Practice and Profile. NavLink sets aria-current="page" on the active tab,
+// Tab bar with Path, Practice, Theory and Profile. NavLink sets aria-current="page" on the active tab,
 // which is also what the CSS styles.
 export default function BottomNav() {
   const { t } = useI18n();
@@ -20,6 +20,12 @@ export default function BottomNav() {
           <NavLink to="/practice" className="bottom-nav-link">
             <TargetIcon size={28} />
             <span className="sr-only">{t('nav.practice')}</span>
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to="/theory" className="bottom-nav-link">
+            <BookIcon size={28} />
+            <span className="sr-only">{t('nav.theory')}</span>
           </NavLink>
         </li>
         <li>

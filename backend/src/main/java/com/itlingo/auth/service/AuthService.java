@@ -10,10 +10,12 @@ import com.itlingo.auth.model.User;
 import com.itlingo.auth.repository.UserRepository;
 import com.itlingo.auth.security.GoogleLoginCodeStore;
 import com.itlingo.auth.security.JwtUtil;
+import com.itlingo.auth.security.LoginAccountLimiter;
 import java.security.SecureRandom;
 import java.util.Base64;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +26,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final GoogleLoginCodeStore googleLoginCodeStore;
+    private final LoginAccountLimiter loginAccountLimiter;
     private final SecureRandom secureRandom = new SecureRandom();
 
     // Matches the users.name column length.
@@ -31,6 +34,12 @@ public class AuthService {
     private static final String INVALID_GOOGLE_SIGN_IN = "Invalid Google sign-in";
     private static final String INVALID_CREDENTIALS = "Invalid credentials";
     private static final String INVALID_GOOGLE_CODE = "Invalid or expired sign-in code";
+
+    /**
+     * Hash of a discarded random password, checked when there is no password hash to check, so that the response
+     * time does not tell whether an account exists. Must have the strength of {@code SecurityConfig}'s encoder.
+     */
+    static final String DUMMY_HASH = "$2a$10$A1VEU3P5wAvosh1b/7sXU.MLEWqb5Tc6.P0atofeu2E/pK9pkiHbK";
 
     /**
      * Prefix of the password column for accounts created by Google sign-in (their email was verified by
@@ -42,32 +51,45 @@ public class AuthService {
     static final String GOOGLE_ACCOUNT_MARKER = "{google}";
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
-                       GoogleLoginCodeStore googleLoginCodeStore) {
+                       GoogleLoginCodeStore googleLoginCodeStore, LoginAccountLimiter loginAccountLimiter) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.googleLoginCodeStore = googleLoginCodeStore;
+        this.loginAccountLimiter = loginAccountLimiter;
     }
 
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Email already registered: " + request.email());
+            throw new AccountConflictException(AccountConflictException.EMAIL_TAKEN);
         }
         User user = new User();
         user.setName(request.name());
         user.setEmail(request.email());
         user.setPassword(passwordEncoder.encode(request.password()));
-        userRepository.save(user);
+        try {
+            userRepository.save(user);
+        } catch (DataIntegrityViolationException e) {
+            // A concurrent registration of the same email won.
+            throw new AccountConflictException(AccountConflictException.EMAIL_TAKEN);
+        }
 
         String token = jwtUtil.generateToken(user.getId(), user.getEmail());
         return new AuthResponse(token, user.getId(), user.getName(), user.getEmail());
     }
 
     public AuthResponse login(LoginRequest request) {
+        loginAccountLimiter.check(request.email());
+        // MySQL's collation also ignores accents, so an accented spelling finds the plain email. Such a match is
+        // not accepted: every spelling has its own attempt counter, which would multiply the limit per account.
         User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new BadCredentialsException(INVALID_CREDENTIALS));
+                .filter(u -> hasEmail(u, request.email()))
+                .orElse(null);
 
-        if (isGoogleAccount(user) || !passwordEncoder.matches(request.password(), user.getPassword())) {
+        boolean hasPassword = user != null && !isGoogleAccount(user);
+        // Always exactly one BCrypt comparison, whatever the account is.
+        boolean matches = passwordEncoder.matches(request.password(), hasPassword ? user.getPassword() : DUMMY_HASH);
+        if (!hasPassword || !matches) {
             throw new BadCredentialsException(INVALID_CREDENTIALS);
         }
 
@@ -95,6 +117,11 @@ public class AuthService {
         }
         User user = userRepository.findByEmail(identity.email())
                 .orElseGet(() -> createGoogleUser(identity));
+        // Covers both the first lookup and the re-read in createGoogleUser: the collation may have found the account
+        // of another, similarly spelled email, which this identity does not own.
+        if (!hasEmail(user, identity.email())) {
+            throw new BadCredentialsException(INVALID_GOOGLE_SIGN_IN);
+        }
         if (!isGoogleAccount(user)) {
             throw new AccountConflictException(AccountConflictException.PASSWORD_ACCOUNT_EXISTS);
         }
@@ -124,6 +151,11 @@ public class AuthService {
         }
     }
 
+    /** Whether the account really has this email; the database lookup alone also ignores accents. */
+    private static boolean hasEmail(User user, String email) {
+        return LoginAccountLimiter.normalise(user.getEmail()).equals(LoginAccountLimiter.normalise(email));
+    }
+
     private static boolean isGoogleAccount(User user) {
         String password = user.getPassword();
         return password != null && password.startsWith(GOOGLE_ACCOUNT_MARKER);
@@ -146,7 +178,9 @@ public class AuthService {
 
     public UserResponse getProfile(String userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+                // Deleted after the token was checked. Spring Security turns this AuthenticationException into
+                // the same response as for a missing token.
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         return new UserResponse(user.getId(), user.getName(), user.getEmail(), user.getCreatedAt());
     }
 }

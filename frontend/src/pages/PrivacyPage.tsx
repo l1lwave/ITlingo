@@ -3,15 +3,18 @@ import { useI18n } from '../i18n';
 import { PRIVACY } from '../legal/privacy';
 import '../legal/legal.css';
 
+type Props = { signedIn?: boolean };
+
 // Public privacy policy (/privacy). No sign-in needed; the text follows the current language.
-export default function PrivacyPage() {
+// The back link leads to the app when signed in, to the login screen otherwise.
+export default function PrivacyPage({ signedIn = false }: Props) {
   const { lang, t } = useI18n();
   const doc = PRIVACY[lang];
 
   return (
     <main>
-      <Link to="/login" className="legal-back">
-        {t('legal.back')}
+      <Link to={signedIn ? '/' : '/login'} className="legal-back">
+        {signedIn ? t('legal.backToApp') : t('legal.back')}
       </Link>
       <article className="legal-doc" aria-labelledby="legal-title">
         <h1 id="legal-title">{t('legal.privacyTitle')}</h1>

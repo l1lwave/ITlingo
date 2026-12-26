@@ -12,22 +12,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.itlingo.auth.dto.AuthResponse;
 import com.itlingo.auth.security.JwtUtil;
 import com.itlingo.auth.security.SecurityConfig;
+import com.itlingo.auth.security.SessionCookie;
 import com.itlingo.auth.security.UserDetailsServiceImpl;
 import com.itlingo.auth.service.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 // Slice test with the real SecurityConfig and no Google login bean, which is the "not configured" setup:
 // the start URL answers 503, and the exchange endpoint is public.
 @WebMvcTest(AuthController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, SessionCookie.class})
 class AuthControllerGoogleTest {
 
     private static final String CODE = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcde";
@@ -35,13 +36,13 @@ class AuthControllerGoogleTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private AuthService authService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private UserDetailsServiceImpl userDetailsService;
 
     private static MockHttpServletRequestBuilder postExchange(String body) {

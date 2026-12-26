@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
-import { api, type Session } from '../../api';
+import { api } from '../../api';
+import type { Session } from '../../session';
 import { messageText, useI18n, type Message } from '../../i18n';
 import { Byte } from '../mascot';
-import { errorMessage, validate, type EmailField, type EmailMode } from './emailFormRules';
+import { errorMessage, PASSWORD_MIN, validate, type EmailField, type EmailMode } from './emailFormRules';
 import { saveLastLoginMethod } from './loginStorage';
 
 type Props = {
@@ -138,7 +139,7 @@ export default function EmailForm({ hidden, mode, onModeChange, emailRef, onLogi
           {...fieldA11y('password')}
         />
         {isRegister && (
-          <p id={PASSWORD_HINT_ID} className="login-hint">{t('login.passwordHint')}</p>
+          <p id={PASSWORD_HINT_ID} className="login-hint">{t('login.passwordHint', { min: PASSWORD_MIN })}</p>
         )}
       </div>
       {error && (

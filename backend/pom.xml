@@ -7,18 +7,15 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.5</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
     <properties>
         <java.version>17</java.version>
-        <jjwt.version>0.12.3</jjwt.version>
-        <!-- Boot 3.2.5 manages Byte Buddy 1.14.13, which supports Java 22 at most; Mockito then cannot
-             mock classes when Maven runs on JDK 23. 1.15.11 officially supports up to Java 24. -->
-        <byte-buddy.version>1.15.11</byte-buddy.version>
+        <jjwt.version>0.13.0</jjwt.version>
         <!-- Protobuf for the content API (ADR 0011). protobuf-java and protoc must have the same version. -->
-        <protobuf.version>4.37.0</protobuf.version>
+        <protobuf-java.version>4.37.0</protobuf-java.version>
         <protobuf-maven-plugin.version>5.1.13</protobuf-maven-plugin.version>
     </properties>
 
@@ -30,7 +27,7 @@
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -68,17 +65,27 @@
              Version managed by the Spring Boot BOM. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-oauth2-client</artifactId>
+            <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
         </dependency>
         <!-- Runtime for the classes generated from ../proto/itlingo.proto (ADR 0011). -->
         <dependency>
             <groupId>com.google.protobuf</groupId>
             <artifactId>protobuf-java</artifactId>
-            <version>${protobuf.version}</version>
+            <version>${protobuf-java.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -91,24 +98,20 @@
             </plugin>
             <!-- Generates Java classes from ../proto/itlingo.proto into target/generated-sources (ADR 0011).
                  The plugin resolves the pinned protoc binary for the current OS from Maven Central and keeps
-                 it in the local repository, so later builds work offline. -->
+                 it in the local repository, so later builds work offline. The "generate" execution comes from
+                 the Spring Boot parent. -->
             <plugin>
                 <groupId>io.github.ascopes</groupId>
                 <artifactId>protobuf-maven-plugin</artifactId>
                 <version>${protobuf-maven-plugin.version}</version>
                 <configuration>
-                    <protoc>${protobuf.version}</protoc>
+                    <protoc>${protobuf-java.version}</protoc>
                     <sourceDirectories>
                         <sourceDirectory>${project.basedir}/../proto</sourceDirectory>
                     </sourceDirectories>
+                    <!-- The Spring Boot parent adds the gRPC code generator here; the API has no gRPC. -->
+                    <plugins combine.self="override"/>
                 </configuration>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>generate</goal>
-                        </goals>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>

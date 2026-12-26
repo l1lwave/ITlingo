@@ -121,3 +121,13 @@ export function UserIcon(props: IconProps) {
     </Icon>
   );
 }
+
+// Open book, two filled pages with a gap at the spine (Theory tab).
+export function BookIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 5.2c3-1.4 6.6-1.5 9.2.9v13.4c-2.6-1.9-6.2-2-9.2-.9z" fill="currentColor" />
+      <path d="M21.5 5.2c-3-1.4-6.6-1.5-9.2.9v13.4c2.6-1.9 6.2-2 9.2-.9z" fill="currentColor" />
+    </Icon>
+  );
+}

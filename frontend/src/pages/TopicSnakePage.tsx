@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, type Question } from '../api';
-import { useI18n } from '../i18n';
+import { messageText, useI18n, type Message } from '../i18n';
+import { requestErrorMessage } from '../requestError';
 import { useCourse } from '../components/course';
 import './path.css';
 
 // Loaded questions and title of one request. title is null when the topic is not in the list.
 type Loaded =
   | { key: string; ok: true; title: string | null; questions: Question[] }
-  | { key: string; ok: false; message: string };
+  | { key: string; ok: false; message: Message };
 
 // Number of zigzag positions; the offsets of each position are the path-cell--shift-N classes in
 // path.css (same offsets as the topic path in TopicsPage, no inline styles).
@@ -36,8 +37,8 @@ export default function TopicSnakePage() {
         const topic = topics.find((item) => item.slug === slug);
         setLoaded({ key: requestKey, ok: true, title: topic?.title ?? null, questions });
       })
-      .catch((e: Error) => {
-        if (!cancelled) setLoaded({ key: requestKey, ok: false, message: e.message });
+      .catch((e: unknown) => {
+        if (!cancelled) setLoaded({ key: requestKey, ok: false, message: requestErrorMessage(e) });
       });
     return () => {
       cancelled = true;
@@ -70,7 +71,7 @@ function SnakeBody({ view, slug }: BodyProps) {
   const { t } = useI18n();
 
   if (view === null) return <p>{t('topicSnake.loading')}</p>;
-  if (!view.ok) return <p className="error">{view.message}</p>;
+  if (!view.ok) return <p className="error">{messageText(t, view.message)}</p>;
   if (view.title === null) return <p className="error">{t('topicSnake.notFound')}</p>;
   if (view.questions.length === 0) return <p>{t('topicSnake.empty')}</p>;
 

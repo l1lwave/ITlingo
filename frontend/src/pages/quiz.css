@@ -281,3 +281,30 @@
 .quiz-panel .btn {
   margin-top: 16px;
 }
+
+.quiz-submit-error {
+  margin: 0 0 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* The questions could not be loaded: the message and the way out of the lesson. */
+
+.quiz-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.quiz-failed .error {
+  max-width: 22rem;
+  margin: 0;
+}
+
+.quiz-failed .btn {
+  text-decoration: none;
+}

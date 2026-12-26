@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { questionType } from '../../hooks/lessonHelpers';
 import type { LessonSession } from '../../hooks/useLessonSession';
-import { useI18n } from '../../i18n';
+import { messageText, useI18n } from '../../i18n';
 import TappableText from '../TappableText';
 import ListenExercise from '../exercise/ListenExercise';
 import MatchExercise from '../exercise/MatchExercise';
@@ -32,10 +32,22 @@ export default function LessonView({ lesson, closeTo, plainText, completeTitle, 
   const { t } = useI18n();
   const {
     questions, current, index, selected, setSelected, text, setText, placed, setPlaced, pairs, setPairs, canCheck,
-    answerText, result, run, submitting, error, loading, topicTitle, summary, streakShown, panelButton, check, next, finish, closeStreak,
+    answerText, result, run, submitting, error, submitError, loading, topicTitle, summary, streakShown, panelButton, check, next, finish, closeStreak,
   } = lesson;
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) {
+    return (
+      <section className="quiz-failed">
+        <Byte mood="oops" size={140} />
+        <p className="error" role="alert">
+          {messageText(t, error)}
+        </p>
+        <Link to={closeTo} className="btn btn-teal">
+          {t('quiz.closeLesson')}
+        </Link>
+      </section>
+    );
+  }
   if (loading) return <p>{t('quiz.loading')}</p>;
 
   if (summary) {
@@ -120,6 +132,7 @@ export default function LessonView({ lesson, closeTo, plainText, completeTitle, 
           right={current.right ?? []}
           pairs={pairs}
           locked={result !== null || submitting}
+          result={result}
           plainText={plainText}
           mood={mood}
           onChange={setPairs}
@@ -164,6 +177,7 @@ export default function LessonView({ lesson, closeTo, plainText, completeTitle, 
         pairsAnswer={type === 'MATCH'}
         canCheck={canCheck}
         submitting={submitting}
+        submitError={submitError ? messageText(t, submitError) : null}
         onCheck={check}
         onContinue={next}
         buttonRef={panelButton}

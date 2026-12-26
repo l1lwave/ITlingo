@@ -8,7 +8,8 @@ import jakarta.persistence.AttributeConverter;
  * <p>Why not {@code @Enumerated(EnumType.STRING)}: Hibernate 6 then adds {@code CHECK (col in (...))} to the
  * column on MySQL 8.0.16+ (or a native {@code ENUM(...)} type without {@code @JdbcTypeCode}). With
  * {@code ddl-auto: update} that constraint is never changed again, so a value added to the enum later makes
- * every insert of it fail. Hibernate emits no check for a column with an attribute converter.
+ * every insert of it fail. Since Hibernate 7 a column with an attribute converter gets such a check too, so the
+ * constraints are switched off in {@link com.itlingo.NoCheckMySQLDialect}; the converter keeps the type VARCHAR.
  */
 abstract class EnumNameConverter<E extends Enum<E>> implements AttributeConverter<E, String> {
 

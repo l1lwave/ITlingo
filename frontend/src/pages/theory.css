@@ -1,0 +1,294 @@
+/* Theory tab (ADR 0013): course picker, chapter list and reader. Mobile first, inside the signed-in
+   shell (stats row and tab bar stay visible). Cards and buttons reuse index.css (card topic, grid, btn). */
+
+.theory-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.theory-page h1 {
+  margin-bottom: 0;
+}
+
+.theory-lead {
+  margin: -0.5rem 0 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Back link, small and blue, above the title */
+
+.theory-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  align-self: flex-start;
+  min-height: 40px;
+  color: var(--blue);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.theory-error {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+/* Reader */
+
+.theory-article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.theory-chapter-title {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1.6rem;
+}
+
+/* Anchor targets sit below the sticky stats row */
+
+.theory-heading {
+  margin: 0.75rem 0 0;
+  line-height: 1.3;
+  color: var(--text);
+  scroll-margin-top: 80px;
+}
+
+.theory-heading-1 {
+  font-size: 1.5rem;
+}
+
+.theory-heading-2 {
+  padding-bottom: 0.35rem;
+  border-bottom: 2px solid var(--line);
+  font-size: 1.3rem;
+  color: var(--teal);
+}
+
+.theory-heading-3 {
+  font-size: 1.15rem;
+}
+
+.theory-heading-4 {
+  font-size: 1rem;
+  color: var(--gold);
+}
+
+.theory-p {
+  margin: 0;
+}
+
+.theory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.4rem;
+}
+
+.theory-list-nested {
+  margin-top: 0.35rem;
+}
+
+.theory-quote {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--blue);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.theory-rule {
+  height: 2px;
+  margin: 0.5rem 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.theory-inline-code {
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--teal);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.theory-link {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Code block: dark panel, language label on top, horizontal scroll inside */
+
+.theory-code {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.theory-code-label {
+  padding: 0.35rem 0.9rem;
+  border-bottom: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.theory-code-body {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  color: var(--text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.tok-keyword {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.tok-string {
+  color: var(--teal);
+}
+
+.tok-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.tok-number {
+  color: var(--gold);
+}
+
+.tok-annotation {
+  color: var(--orange);
+}
+
+/* Translation bubble of a theory word. It is rendered into document.body and fixed to the viewport
+   (TheoryWord places it), so the table box cannot clip it. Same look as .tappable-bubble. */
+
+.tappable-bubble.theory-bubble {
+  position: fixed;
+  top: var(--bubble-y, 0px);
+  left: var(--bubble-x, 0px);
+  bottom: auto;
+  z-index: 30;
+  translate: calc(-50% + var(--tappable-shift, 0px)) calc(-100% - 8px);
+  /* Needed for the "Open link" action; the rest of the bubble is only a label. */
+  pointer-events: auto;
+}
+
+/* The action is a <button> (internal links) or an <a> (external), and both must look the same. index.css
+   gives every button a teal 3D look, so the button resets it: no fill, no shadow, no press movement.
+   The selectors are more specific than index.css button and button:active. */
+.tappable-bubble.theory-bubble .theory-bubble-action {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-align: center;
+  cursor: pointer;
+  transition: none;
+}
+
+.tappable-bubble.theory-bubble .theory-bubble-action:active {
+  transform: none;
+  box-shadow: none;
+}
+
+.theory-bubble-action:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.tappable-bubble.theory-bubble[data-placement='below'] {
+  translate: calc(-50% + var(--tappable-shift, 0px)) 8px;
+}
+
+/* Table: scrolls sideways inside its box */
+
+.theory-table-wrap {
+  overflow-x: auto;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.theory-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+/* Cells never break inside a word: the reader sets overflow-wrap: anywhere, which would let a column
+   shrink to single letters, so cells reset it. A column is at least as wide as its longest word, and
+   the table scrolls inside .theory-table-wrap when it is wider than the screen. */
+.theory-table th,
+.theory-table td {
+  min-width: 7rem;
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.theory-table th {
+  background: var(--surface-2);
+  color: var(--teal);
+  font-weight: 800;
+}
+
+/* Images: a light panel, because the diagrams are drawn for white */
+
+.theory-figure {
+  margin: 0;
+  padding: 0.5rem;
+  border-radius: 14px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.theory-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.theory-image-missing {
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+}

@@ -1,15 +1,21 @@
 // ITlingo service worker (see docs/adr/0001-pwa-without-asset-caching.md).
-// Caches only the offline page; JS, CSS, assets and /api/* always go to the network.
+// Caches only the offline page and its own script and stylesheet; the app's JS, CSS, assets and /api/*
+// always go to the network.
 
-const CACHE = 'itlingo-offline-v1';
+// Change this name whenever offline.html, offline.js or offline.css changes: a new name makes browsers fetch the
+// files again and delete the old copies.
+const CACHE = 'itlingo-offline-v2';
 const OFFLINE_URL = '/offline.html';
+const OFFLINE_ASSETS = ['/offline.js', '/offline.css'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
       // Bypass the HTTP cache so the stored offline page is always fresh.
-      .then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' })))
+      .then((cache) =>
+        cache.addAll([OFFLINE_URL, ...OFFLINE_ASSETS].map((url) => new Request(url, { cache: 'reload' }))),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -32,13 +38,23 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (request.mode !== 'navigate' || request.method !== 'GET') {
-    return; // Not a page navigation: let the browser handle it.
+  if (request.method !== 'GET') {
+    return;
   }
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
     return; // Cross-origin or API: never intercept.
+  }
+
+  // Cache first, so the cached offline page always gets the files stored together with it.
+  if (OFFLINE_ASSETS.includes(url.pathname)) {
+    event.respondWith(caches.match(url.pathname).then((cached) => cached || fetch(request)));
+    return;
+  }
+
+  if (request.mode !== 'navigate') {
+    return; // Not a page navigation: let the browser handle it.
   }
 
   // Network-first; show the offline page only when the network fails.

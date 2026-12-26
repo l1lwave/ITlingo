@@ -18,6 +18,7 @@ import com.itlingo.auth.model.User;
 import com.itlingo.auth.repository.UserRepository;
 import com.itlingo.auth.security.GoogleLoginCodeStore;
 import com.itlingo.auth.security.JwtUtil;
+import com.itlingo.auth.security.LoginAccountLimiter;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 class AuthServiceGoogleSignInTest {
 
     private static final String EMAIL = "ada@example.com";
+    private static final String ACCENTED_EMAIL = "\u00e1da@example.com";
     private static final String GOOGLE_HASH = AuthService.GOOGLE_ACCOUNT_MARKER + "bcrypt-hash";
 
     private UserRepository userRepository;
@@ -44,7 +46,8 @@ class AuthServiceGoogleSignInTest {
         passwordEncoder = mock(PasswordEncoder.class);
         jwtUtil = mock(JwtUtil.class);
         codeStore = new GoogleLoginCodeStore();
-        authService = new AuthService(userRepository, passwordEncoder, jwtUtil, codeStore);
+        authService = new AuthService(userRepository, passwordEncoder, jwtUtil, codeStore,
+                new LoginAccountLimiter(20));
         when(jwtUtil.generateToken(anyString(), anyString())).thenReturn("app-jwt");
     }
 
@@ -82,6 +85,43 @@ class AuthServiceGoogleSignInTest {
         assertThatThrownBy(() -> authService.googleSignIn(new GoogleIdentity(EMAIL, "Ada")))
                 .isInstanceOf(AccountConflictException.class)
                 .hasMessage(AccountConflictException.PASSWORD_ACCOUNT_EXISTS);
+        verify(jwtUtil, never()).generateToken(anyString(), anyString());
+    }
+
+    @Test
+    void emailDifferingOnlyInCaseIsTheSameAccount() {
+        when(userRepository.findByEmail("Ada@Example.com"))
+                .thenReturn(Optional.of(user("u-1", "Ada", EMAIL, GOOGLE_HASH)));
+
+        assertThat(authService.googleSignIn(new GoogleIdentity("Ada@Example.com", "Ada")).userId()).isEqualTo("u-1");
+    }
+
+    @Test
+    void accountFoundOnlyBecauseTheCollationIgnoresAccentsIsRefused() {
+        for (String storedPassword : new String[] {GOOGLE_HASH, "$2a$10$bcrypt"}) {
+            when(userRepository.findByEmail(ACCENTED_EMAIL))
+                    .thenReturn(Optional.of(user("u-1", "Ada", EMAIL, storedPassword)));
+
+            assertAccentedSignInRefused();
+        }
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void accentVariantFoundAfterAConcurrentInsertIsRefused() {
+        when(userRepository.findByEmail(ACCENTED_EMAIL))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(user("u-winner", "Ada", EMAIL, GOOGLE_HASH)));
+        when(passwordEncoder.encode(anyString())).thenReturn("hash");
+        when(userRepository.save(any(User.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        assertAccentedSignInRefused();
+    }
+
+    private void assertAccentedSignInRefused() {
+        assertThatThrownBy(() -> authService.googleSignIn(new GoogleIdentity(ACCENTED_EMAIL, "Ada")))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Invalid Google sign-in");
         verify(jwtUtil, never()).generateToken(anyString(), anyString());
     }
 

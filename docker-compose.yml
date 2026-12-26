@@ -2,11 +2,16 @@ services:
   db:
     image: mysql:8.0
     container_name: itlingo-db
+    # No credentials in this file; see .env.example for how to pass them.
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: eco_auth_db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD, see .env.example}
+      MYSQL_DATABASE: itlingo
+      # The image gives this user rights on MYSQL_DATABASE only.
+      MYSQL_USER: ${SPRING_DATASOURCE_USERNAME:?set SPRING_DATASOURCE_USERNAME, see .env.example}
+      MYSQL_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?set SPRING_DATASOURCE_PASSWORD, see .env.example}
     ports:
-      - "3306:3306"
+      # Loopback only: the database must not be reachable from the network.
+      - "127.0.0.1:3306:3306"
     volumes:
       - itlingo-mysql:/var/lib/mysql
 

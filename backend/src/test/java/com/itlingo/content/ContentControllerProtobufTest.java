@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.itlingo.auth.security.JwtUtil;
@@ -20,10 +21,10 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 // Content negotiation of the content API (ADR 0011): Accept: application/x-protobuf switches to the binary
@@ -37,13 +38,13 @@ class ContentControllerProtobufTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private ContentService contentService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private UserDetailsServiceImpl userDetailsService;
 
     @Test
@@ -146,6 +147,18 @@ class ContentControllerProtobufTest {
                 .andReturn().getResponse().getContentAsByteArray();
 
         assertThat(ItlingoProto.FlashcardList.parseFrom(body).getItems(0).getMeaning()).isEqualTo("развернуть");
+    }
+
+    @Test
+    void shouldSendAnEmptyListWithoutWritingABody() throws Exception {
+        when(contentService.listFlashcards(Lang.EN, "java")).thenReturn(Optional.of(List.of()));
+
+        mockMvc.perform(get("/api/flashcards").param("course", "java").accept(PROTOBUF))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(PROTOBUF))
+                .andExpect(content().bytes(new byte[0]))
+                // Set only when the converter writes a body; Tomcat would then drop the security headers.
+                .andExpect(header().doesNotExist("Content-Length"));
     }
 
     @Test

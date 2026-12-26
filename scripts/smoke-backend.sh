@@ -6,6 +6,9 @@
 # It never touches the developer's running app or data: it uses its own port (default 8090) and its
 # own database `itlingo_smoke` on the local MySQL (created automatically, reused between runs).
 #
+# Database user and password: SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD from the environment, else
+# from backend/.env of the repository holding this script, else from backend/.env of the checkout.
+#
 # Usage: scripts/smoke-backend.sh <checkout-path>
 # Exit codes: 0 started and answered, 1 failed, 2 bad usage.
 set -euo pipefail
@@ -21,6 +24,27 @@ if [ ! -f "$backend/pom.xml" ]; then
   exit 2
 fi
 
+# Prints the value of $1 from the first backend/.env that has it (the KEY=value lines of init-dev-env.sh).
+from_env_file() {
+  local file line
+  for file in "$(cd "$(dirname "$0")/.." && pwd)/backend/.env" "$backend/.env"; do
+    [ -f "$file" ] || continue
+    while IFS= read -r line || [ -n "$line" ]; do
+      if [[ "$line" == "$1="* ]]; then printf '%s' "${line#*=}"; return; fi
+    done <"$file"
+  done
+}
+
+db_user="${SPRING_DATASOURCE_USERNAME:-$(from_env_file SPRING_DATASOURCE_USERNAME)}"
+db_password="${SPRING_DATASOURCE_PASSWORD:-$(from_env_file SPRING_DATASOURCE_PASSWORD)}"
+if [ -z "$db_user" ] || [ -z "$db_password" ]; then
+  echo "SMOKE FAIL: no database credentials: run scripts/init-dev-env.sh, or export" \
+    "SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD" >&2
+  exit 1
+fi
+# The backend needs a JWT secret; this one is random and lives only for this run.
+jwt_secret="$(head -c 48 /dev/urandom | base64 | tr -d '\n')"
+
 port="${SMOKE_PORT:-8090}"
 timeout_s="${SMOKE_TIMEOUT:-150}"
 db_url="jdbc:mysql://localhost:3306/itlingo_smoke?createDatabaseIfNotExist=true"
@@ -31,16 +55,21 @@ if lsof -ti "tcp:$port" -sTCP:LISTEN >/dev/null 2>&1; then
   exit 1
 fi
 
-(cd "$backend" && SPRING_DATASOURCE_URL="$db_url" SERVER_PORT="$port" exec mvn -B spring-boot:run >"$log" 2>&1) &
+set -m # the job gets its own process group, whose id is its pid
+(cd "$backend" && JWT_SECRET="$jwt_secret" SPRING_DATASOURCE_URL="$db_url" SPRING_DATASOURCE_USERNAME="$db_user" \
+  SPRING_DATASOURCE_PASSWORD="$db_password" SERVER_PORT="$port" exec mvn -B spring-boot:run </dev/null >"$log" 2>&1) &
 mvn_pid=$!
+set +m
 
 stop_app() {
-  # spring-boot:run forks the app JVM; stop whatever listens on the port, then Maven itself.
-  local app_pids
-  app_pids="$(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)"
-  [ -n "$app_pids" ] && kill $app_pids 2>/dev/null || true
-  kill "$mvn_pid" 2>/dev/null || true
+  # The group holds Maven and the app JVM it forks. Never kill by port: the listener may belong to another run.
+  kill -TERM -- "-$mvn_pid" 2>/dev/null || true
   wait "$mvn_pid" 2>/dev/null || true
+  # The JVM may need a moment more; the port is free when the whole group is gone.
+  for _ in $(seq 1 20); do
+    kill -0 -- "-$mvn_pid" 2>/dev/null || return 0
+    sleep 0.5
+  done
 }
 trap stop_app EXIT
 
@@ -80,7 +109,7 @@ fi
 # F5: Hibernate must not put CHECK constraints on columns (an enum check is never updated by ddl-auto update,
 # so a new enum value breaks inserts later). Read-only query; skipped when the mysql client is missing.
 if command -v mysql >/dev/null 2>&1; then
-  checks="$(MYSQL_PWD="${SPRING_DATASOURCE_PASSWORD:-root}" mysql -u"${SPRING_DATASOURCE_USERNAME:-root}" -N -B -e \
+  checks="$(MYSQL_PWD="$db_password" mysql -u"$db_user" -N -B -e \
     "SELECT CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='itlingo_smoke'" \
     2>/dev/null || true)"
   if [ -n "$checks" ]; then

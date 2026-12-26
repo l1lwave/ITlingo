@@ -13,6 +13,10 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Query("select q.id from Question q")
     List<Long> findAllIds();
 
+    /** Every question id with its topic slug, ids ascending, in one query and without loading entities. */
+    @Query("select new com.itlingo.content.TopicQuestionId(q.topic.slug, q.id) from Question q order by q.id")
+    List<TopicQuestionId> findAllTopicQuestionIds();
+
     /** {@code slugs} must not be empty. */
     @Query("select q.id from Question q where q.topic.slug in :slugs")
     List<Long> findIdsByTopicSlugIn(@Param("slugs") Collection<String> slugs);

@@ -1,12 +1,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { api, type Session, type Topic, type TopicProgress } from '../api';
-import { useI18n, type Translate } from '../i18n';
+import { api, type Topic, type TopicProgress } from '../api';
+import { messageText, useI18n, type Message, type Translate } from '../i18n';
+import { requestErrorMessage } from '../requestError';
 import { useCourse } from '../components/course';
 import { Byte, CheckIcon, CodeIcon } from '../components/mascot';
 import './path.css';
-
-type Props = { session: Session };
 
 // id of the topic picker panel; the banner button points to it with aria-controls.
 const PICKER_ID = 'path-picker';
@@ -81,7 +80,7 @@ function nodeLabel(t: Translate, node: PathNode): string {
 }
 
 // Topic path (mock screen 1): a banner for the current topic, then one round node per topic.
-export default function TopicsPage({ session }: Props) {
+export default function TopicsPage() {
   const { lang, t } = useI18n();
   const { status, course } = useCourse();
   // Course mode when courses are ready; all topics when they are unavailable (no course param);
@@ -92,26 +91,26 @@ export default function TopicsPage({ session }: Props) {
   // course's path is never shown while the new one loads.
   const [loaded, setLoaded] = useState<{ key: string; nodes: PathNode[] } | null>(null);
   const nodes = requestKey !== null && loaded?.key === requestKey ? loaded.nodes : [];
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Message | null>(null);
 
-  // Topics depend on the language and the chosen course, progress on the session; a stale response
+  // Topics depend on the language and the chosen course, progress on the signed-in user; a stale response
   // is ignored. Progress is joined only with the listed topics (buildPath), so other topics are hidden.
   useEffect(() => {
     if (requestKey === null) return;
     let cancelled = false;
-    Promise.all([api.topics(lang, scope), api.progress(session.token)])
+    Promise.all([api.topics(lang, scope), api.progress()])
       .then(([topics, progress]) => {
         if (cancelled) return;
         setLoaded({ key: requestKey, nodes: buildPath(topics, progress) });
         setError(null);
       })
-      .catch((e: Error) => {
-        if (!cancelled) setError(e.message);
+      .catch((e: unknown) => {
+        if (!cancelled) setError(requestErrorMessage(e));
       });
     return () => {
       cancelled = true;
     };
-  }, [lang, scope, requestKey, session.token]);
+  }, [lang, scope, requestKey]);
 
   const currentIndex = nodes.findIndex((node) => node.state !== 'done');
   const current = currentIndex >= 0 ? nodes[currentIndex] : null;
@@ -127,7 +126,7 @@ export default function TopicsPage({ session }: Props) {
   return (
     <section className="path-page">
       <h1 className="sr-only">{t('topics.heading')}</h1>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error">{messageText(t, error)}</p>}
       {nodes.length > 0 && (
         <>
           {current ? (

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { IndexPair } from '../../api';
+import type { AnswerResult, IndexPair } from '../../api';
 import { useI18n } from '../../i18n';
 import TappableText from '../TappableText';
 import { Byte, type ByteMood } from '../mascot';
@@ -16,6 +16,8 @@ type Props = {
   pairs: IndexPair[];
   // True after checking (or while checking): pairs can no longer change.
   locked: boolean;
+  // Null until the answer is checked; after a wrong check the paired items turn neutral.
+  result: AnswerResult | null;
   plainText: boolean;
   mood: ByteMood;
   onChange: (pairs: IndexPair[]) => void;
@@ -23,7 +25,7 @@ type Props = {
 
 // MATCH exercise (ADR 0008): tap an item on one side, then an item on the other side to pair them;
 // tap a paired item to unpair it. The backend grades all pairs at once.
-export default function MatchExercise({ prompt, left, right, pairs, locked, plainText, mood, onChange }: Props) {
+export default function MatchExercise({ prompt, left, right, pairs, locked, result, plainText, mood, onChange }: Props) {
   const { t } = useI18n();
   // The unpaired item picked first, waiting for its partner on the other side.
   const [active, setActive] = useState<{ side: Side; index: number } | null>(null);
@@ -51,6 +53,8 @@ export default function MatchExercise({ prompt, left, right, pairs, locked, plai
 
   // Both lists span the same rows of the parent grid (subgrid), so item i of each side lines up.
   const rows = Math.max(left.length, right.length, 1);
+  // A wrong check does not say which pairs are wrong (ADR 0008), so all paired items go neutral.
+  const unconfirmed = result !== null && !result.correct;
 
   const column = (side: Side, items: string[]) => (
     <ul className="exercise-match-col" style={{ gridRow: `span ${rows}` }}>
@@ -61,6 +65,7 @@ export default function MatchExercise({ prompt, left, right, pairs, locked, plai
           'exercise-match-item',
           plainText && 'is-text',
           paired >= 0 && 'is-paired',
+          paired >= 0 && unconfirmed && 'is-unconfirmed',
           isActive && 'is-active',
         ]
           .filter(Boolean)

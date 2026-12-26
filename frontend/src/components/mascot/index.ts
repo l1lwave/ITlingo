@@ -9,6 +9,7 @@ export { default as Flame } from './Flame';
 export { default as ByteFace } from './ByteFace';
 export {
   BoltIcon,
+  BookIcon,
   CheckIcon,
   ClockIcon,
   CodeIcon,

@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { api, type AnswerResult, type IndexPair, type Question } from '../api';
 import type { LessonSummary } from '../components/lesson/LessonComplete';
 import { useStats } from '../components/nav';
-import { useI18n } from '../i18n';
+import { useI18n, type Message } from '../i18n';
+import { requestErrorMessage, submitErrorMessage } from '../requestError';
 import { buildSummary, questionType, useTopicTitle } from './lessonHelpers';
 
 // Where the questions of a session come from (ADR 0006 point 3): one topic, or the user's
@@ -30,7 +31,8 @@ export type LessonSession = {
   result: AnswerResult | null;
   run: number; // correct answers in a row in this lesson (combo)
   submitting: boolean;
-  error: string | null;
+  error: Message | null; // the questions could not be loaded
+  submitError: Message | null; // the last answer was not sent; the question and the answer stay for another try
   loading: boolean; // no questions of this source yet
   empty: boolean; // mistakes source only: the fetched list is empty (a topic session never sets it)
   topicTitle: string;
@@ -56,9 +58,9 @@ function sameIds(a: number[], b: Question[]): boolean {
 // All state and logic of one lesson on the quiz page (T15 behaviour, ADR 0004 point 5), for a
 // topic or for the mistakes list (ADR 0006 point 3). startIndex (0-based) is the question a topic
 // lesson opens on; it is clamped to the list and only used when the questions first load.
-export function useLessonSession(source: LessonSource, token: string, startIndex = 0): LessonSession {
+export function useLessonSession(source: LessonSource, startIndex = 0): LessonSession {
   const navigate = useNavigate();
-  const { lang, t } = useI18n();
+  const { lang } = useI18n();
   const { stats, refreshStats } = useStats();
   // Primitives, so effects depend on the source identity, not on the object passed by the caller.
   const kind = source.kind;
@@ -77,7 +79,8 @@ export function useLessonSession(source: LessonSource, token: string, startIndex
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [run, setRun] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Message | null>(null);
+  const [submitError, setSubmitError] = useState<Message | null>(null);
   const [done, setDone] = useState(false);
   const [summary, setSummary] = useState<LessonSummary | null>(null);
   const [streakShown, setStreakShown] = useState<number | null>(null);
@@ -169,6 +172,7 @@ export function useLessonSession(source: LessonSource, token: string, startIndex
         if (startedAt.current === null) startedAt.current = Date.now(); // the first question is shown now
         setLoaded({ key: effectKey, items: next });
         setError(null);
+        setSubmitError(null);
         // Clearing the result makes the user re-check the answer in the new language.
         setResult(null);
         // A new topic starts a new lesson. Only a topic change resets the combo and the completion
@@ -189,8 +193,8 @@ export function useLessonSession(source: LessonSource, token: string, startIndex
           setDone(false);
         }
       })
-      .catch((e: Error) => {
-        if (!cancelled) setError(e.message);
+      .catch((e: unknown) => {
+        if (!cancelled) setError(requestErrorMessage(e));
       });
     return () => {
       cancelled = true;
@@ -205,11 +209,12 @@ export function useLessonSession(source: LessonSource, token: string, startIndex
     if (kind !== 'mistakes') return;
     let cancelled = false;
     const effectKey = sourceKey({ kind: 'mistakes', course });
-    api.mistakes(token, lang, course)
+    api.mistakes(lang, course)
       .then((next) => {
         if (cancelled) return;
         const shown = shownRef.current;
         setError(null);
+        setSubmitError(null);
         if (shown !== null && shown.key === effectKey) {
           // Language switch: like a topic with the same position, swap texts and clear the result.
           if (sameIds(shown.ids, next)) {
@@ -234,13 +239,13 @@ export function useLessonSession(source: LessonSource, token: string, startIndex
         setPairs([]);
         setDone(false);
       })
-      .catch((e: Error) => {
-        if (!cancelled) setError(e.message);
+      .catch((e: unknown) => {
+        if (!cancelled) setError(requestErrorMessage(e));
       });
     return () => {
       cancelled = true;
     };
-  }, [kind, course, lang, token]);
+  }, [kind, course, lang]);
 
   // After checking, focus moves to the panel's button.
   useEffect(() => {
@@ -252,17 +257,18 @@ export function useLessonSession(source: LessonSource, token: string, startIndex
     const generation = lessonRef.current;
     submittingRef.current = true;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       // canCheck guarantees a non-blank text (TRANSLATE, TRANSCRIBE), placed tiles (WORD_BANK), a pair
       // for every left item (MATCH) or a picked option (CHOICE, LISTEN).
       const answer =
         type === 'MATCH'
-          ? await api.answerPairs(token, current.id, pairs, lang)
+          ? await api.answerPairs(current.id, pairs, lang)
           : type === 'WORD_BANK'
-            ? await api.answerText(token, current.id, bankText, lang)
+            ? await api.answerText(current.id, bankText, lang)
             : type === 'TRANSLATE' || type === 'TRANSCRIBE' || selected === null
-              ? await api.answerText(token, current.id, text.trim(), lang)
-              : await api.answer(token, current.id, selected, lang);
+              ? await api.answerText(current.id, text.trim(), lang)
+              : await api.answer(current.id, selected, lang);
       if (!isCurrent(generation)) return;
       // Only the first check of a question counts for the combo and for accuracy; a re-check
       // after a language switch changes neither.
@@ -279,7 +285,7 @@ export function useLessonSession(source: LessonSource, token: string, startIndex
         if (fresh && isCurrent(generation)) afterStreak.current = fresh.streakDays;
       });
     } catch (e) {
-      if (isCurrent(generation)) setError(e instanceof Error ? e.message : t('quiz.submitError'));
+      if (isCurrent(generation)) setSubmitError(submitErrorMessage(e));
     } finally {
       if (isCurrent(generation)) {
         submittingRef.current = false;
@@ -322,7 +328,7 @@ export function useLessonSession(source: LessonSource, token: string, startIndex
 
   return {
     questions, current, index, selected, setSelected, text, setText, placed, setPlaced, pairs, setPairs, canCheck,
-    answerText: type === 'WORD_BANK' ? bankText : text.trim(), result, run, submitting, error,
+    answerText: type === 'WORD_BANK' ? bankText : text.trim(), result, run, submitting, error, submitError,
     loading: !questions.length,
     empty: kind === 'mistakes' && loaded !== null && loaded.key === key && loaded.items.length === 0,
     topicTitle, summary: done ? summary : null, streakShown,

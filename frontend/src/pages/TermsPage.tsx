@@ -3,15 +3,18 @@ import { useI18n } from '../i18n';
 import { TERMS } from '../legal/terms';
 import '../legal/legal.css';
 
+type Props = { signedIn?: boolean };
+
 // Public terms of use (/terms). No sign-in needed; the text follows the current language.
-export default function TermsPage() {
+// The back link leads to the app when signed in, to the login screen otherwise.
+export default function TermsPage({ signedIn = false }: Props) {
   const { lang, t } = useI18n();
   const doc = TERMS[lang];
 
   return (
     <main>
-      <Link to="/login" className="legal-back">
-        {t('legal.back')}
+      <Link to={signedIn ? '/' : '/login'} className="legal-back">
+        {signedIn ? t('legal.backToApp') : t('legal.back')}
       </Link>
       <article className="legal-doc" aria-labelledby="legal-title">
         <h1 id="legal-title">{t('legal.termsTitle')}</h1>

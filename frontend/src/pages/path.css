@@ -81,17 +81,29 @@
   font-weight: 800;
 }
 
+/* Text-style close button. The global button rule makes buttons full width with a 3D shadow;
+   this one must stay a compact text button, so it resets width, shadow and press movement.
+   The :active selector repeats the global one's pseudo-classes so it wins on specificity. */
+
 .path-picker-close {
+  flex-shrink: 0;
+  width: auto;
   min-height: 44px;
   padding: 0 12px;
   border: 0;
   border-radius: 12px;
   background: transparent;
   color: var(--teal);
+  box-shadow: none;
   font: inherit;
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.path-picker-close:active:not(:disabled):not([aria-disabled='true']) {
+  transform: none;
+  box-shadow: none;
 }
 
 /* Scrolls inside the panel so a long course never pushes the path off screen */

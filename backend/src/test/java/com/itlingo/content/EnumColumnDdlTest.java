@@ -2,81 +2,76 @@ package com.itlingo.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistry;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
-import org.hibernate.SessionFactory;
-import org.junit.jupiter.api.AfterAll;
+import org.hibernate.tool.schema.internal.SchemaCreatorImpl;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.core.io.ClassPathResource;
 
 /**
- * F5 regression test: Hibernate 6 adds a CHECK (col in (...enum values...)) constraint to enum columns, and
- * ddl-auto update never changes an existing constraint, so a new enum value would make inserts fail on an
- * existing database. This test generates the MySQL DDL of the content entities with the same dialect as
- * application.yml, offline (no database, no JDBC metadata), and asserts that the enum columns are plain
- * VARCHAR without a check constraint.
+ * F5 regression test: Hibernate adds CHECK constraints to enum columns (col in (...enum values...)) and to list
+ * index columns, and ddl-auto update never changes an existing constraint, so a new enum value would make
+ * inserts fail on an existing database. This test generates the MySQL DDL of the content entities with the
+ * dialect configured in application.yml, offline (no database, no JDBC metadata), and asserts that the enum
+ * columns are plain VARCHAR and that there is no check constraint.
  */
 class EnumColumnDdlTest {
 
-    @TempDir
-    static Path tempDir;
-
-    private static StandardServiceRegistry registry;
     private static String ddl;
-    private static boolean dialectEmitsColumnChecks;
 
     @BeforeAll
-    static void generateDdl() throws IOException {
-        Path script = tempDir.resolve("schema.sql");
-        registry = new StandardServiceRegistryBuilder()
+    static void generateDdl() {
+        ddl = generateDdl(configuredDialect());
+    }
+
+    private static String configuredDialect() {
+        YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application.yml"));
+        return yaml.getObject().getProperty("spring.jpa.properties.hibernate.dialect");
+    }
+
+    private static String generateDdl(String dialect) {
+        StandardServiceRegistry registry = new StandardServiceRegistryBuilder()
                 .applySettings(Map.of(
-                        "hibernate.dialect", "org.hibernate.dialect.MySQLDialect",
+                        "hibernate.dialect", dialect,
                         // MySQLDialect emits column checks only from MySQL 8.0.16 on; without a connection it
                         // assumes 8.0.0, which would hide the bug. The developer's server is newer.
                         "jakarta.persistence.database-product-name", "MySQL",
                         "jakarta.persistence.database-product-version", "8.0.36",
                         // Offline: never open a JDBC connection to read database metadata.
                         "hibernate.temp.use_jdbc_metadata_defaults", "false",
-                        "hibernate.boot.allow_jdbc_metadata_access", "false",
-                        // Write the CREATE statements to a script only; the database action stays "none".
-                        "jakarta.persistence.schema-generation.scripts.action", "create",
-                        "jakarta.persistence.schema-generation.scripts.create-target", script.toString(),
-                        "hibernate.hbm2ddl.delimiter", ";"))
+                        "hibernate.boot.allow_jdbc_metadata_access", "false"))
                 .build();
-        Metadata metadata = new MetadataSources(registry)
-                .addAnnotatedClass(Course.class)
-                .addAnnotatedClass(Topic.class)
-                .addAnnotatedClass(Question.class)
-                .addAnnotatedClass(Flashcard.class)
-                .addAnnotatedClass(QuestionOption.class)
-                .addAnnotatedClass(BankWord.class)
-                .addAnnotatedClass(QuestionPair.class)
-                .buildMetadata();
-        dialectEmitsColumnChecks = metadata.getDatabase().getDialect().supportsColumnCheck();
-        try (SessionFactory ignored = metadata.buildSessionFactory()) {
-            // Building the session factory runs the script action.
+        try {
+            Metadata metadata = new MetadataSources(registry)
+                    .addAnnotatedClass(Course.class)
+                    .addAnnotatedClass(Topic.class)
+                    .addAnnotatedClass(Question.class)
+                    .addAnnotatedClass(Flashcard.class)
+                    .addAnnotatedClass(QuestionOption.class)
+                    .addAnnotatedClass(BankWord.class)
+                    .addAnnotatedClass(QuestionPair.class)
+                    .buildMetadata();
+            // Not the schema-generation.scripts settings: with a product name set, they render the script with
+            // the stock MySQLDialect instead of the configured one.
+            return String.join(";\n", new SchemaCreatorImpl(registry).generateCreationCommands(metadata, false))
+                    .toLowerCase(Locale.ROOT);
+        } finally {
+            StandardServiceRegistryBuilder.destroy(registry);
         }
-        ddl = Files.readString(script).toLowerCase(Locale.ROOT);
-    }
-
-    @AfterAll
-    static void closeRegistry() {
-        StandardServiceRegistryBuilder.destroy(registry);
     }
 
     @Test
-    void dialectIsConfiguredLikeTheRealServer() {
-        // Guards the test itself: with an 8.0.0 dialect Hibernate never emits the checks, so the
-        // assertions below would pass even with the broken @Enumerated mapping.
-        assertThat(dialectEmitsColumnChecks).isTrue();
+    void stockDialectWouldEmitChecks() {
+        // Guards the test itself: if the settings above hid the checks, the assertions below would pass
+        // whatever dialect is configured.
+        assertThat(generateDdl("org.hibernate.dialect.MySQLDialect")).contains("check");
     }
 
     @Test

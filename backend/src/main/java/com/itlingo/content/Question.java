@@ -56,7 +56,7 @@ public class Question {
 
     // ADR 0007. All three columns are nullable so rows created before them stay valid with ddl-auto update;
     // a null type means CHOICE (see getType()). The enums are stored as plain VARCHAR through a converter, not
-    // @Enumerated: Hibernate 6 gives an @Enumerated column a native ENUM type or a CHECK (col in (...)) on
+    // @Enumerated: Hibernate gives an @Enumerated column a native ENUM type or a CHECK (col in (...)) on
     // MySQL, which ddl-auto update never alters, so adding a type later would make inserts fail (F5).
     @Convert(converter = QuestionTypeConverter.class)
     @Column(name = "type", length = 16)

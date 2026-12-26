@@ -25,13 +25,15 @@ export const PRIVACY: Record<Lang, LegalDocument> = {
       {
         heading: 'Что хранится в вашем браузере',
         paragraphs: [
+          'Для входа используется файл cookie itlingo_session. Он строго необходим для входа: без него сервер не узнает, что вы вошли в аккаунт. Он отправляется только на наш сервер, недоступен скриптам на странице и действует не дольше 24 часов. При входе через Google на время самого входа нужен ещё один такой cookie, JSESSIONID. Для рекламы и аналитики cookie не используются.',
           'Некоторые данные хранятся в localStorage вашего браузера. Они остаются на вашем устройстве и не передаются третьим лицам:',
-          'itlingo.session: ваш вход в систему (токен входа, имя, e-mail и идентификатор пользователя). Токен отправляется только на наш сервер, когда вы пользуетесь приложением.',
+          'itlingo.session: кто вошёл в аккаунт (имя, e-mail и идентификатор пользователя). Пароля и токена входа здесь нет.',
+          'itlingo.signOutPending: отметка о том, что сервер ещё не подтвердил выход из аккаунта; удаляется после подтверждения или нового входа.',
           'itlingo.lastLoginMethod: последний способ входа, чтобы отметить его на экране входа.',
           'itlingo.lang: выбранный язык интерфейса.',
           'itlingo.course: выбранный курс.',
           'itlingo.cards.known: карточки, которые вы отметили как известные.',
-          'Выход из аккаунта удаляет сохранённый вход из этого браузера.',
+          'Выход из аккаунта удаляет из этого браузера cookie входа и запись itlingo.session.',
         ],
       },
       {
@@ -63,7 +65,7 @@ export const PRIVACY: Record<Lang, LegalDocument> = {
       {
         heading: 'Безопасность',
         paragraphs: [
-          'Токен входа хранится в localStorage браузера, поэтому на чужом или общем компьютере выходите из аккаунта.',
+          'Вход сохраняется в cookie этого браузера до 24 часов, поэтому на чужом или общем компьютере выходите из аккаунта.',
         ],
       },
       {
@@ -87,13 +89,15 @@ export const PRIVACY: Record<Lang, LegalDocument> = {
       {
         heading: 'What is stored in your browser',
         paragraphs: [
+          'Sign-in uses the cookie itlingo_session. It is strictly necessary for sign-in: without it, the server cannot tell that you are signed in. It is sent only to our server, scripts on the page cannot read it, and it lasts for at most 24 hours. While you sign in with Google, one more such cookie, JSESSIONID, is needed. We do not use cookies for advertising or analytics.',
           'Some data is kept in your browser’s localStorage. It stays on your device and is not passed to third parties:',
-          'itlingo.session: your sign-in (the sign-in token, your name, email and user ID). The token is sent only to our server when you use the app.',
+          'itlingo.session: who is signed in (your name, email and user ID). It does not contain your password or a sign-in token.',
+          'itlingo.signOutPending: a mark that the server has not confirmed your sign-out yet; removed when it does, or when you sign in again.',
           'itlingo.lastLoginMethod: the last sign-in method, so the sign-in screen can mark it.',
           'itlingo.lang: the interface language you chose.',
           'itlingo.course: the course you chose.',
           'itlingo.cards.known: the flashcards you marked as known.',
-          'Signing out removes the saved sign-in from this browser.',
+          'Signing out removes the sign-in cookie and the itlingo.session entry from this browser.',
         ],
       },
       {
@@ -125,7 +129,7 @@ export const PRIVACY: Record<Lang, LegalDocument> = {
       {
         heading: 'Security',
         paragraphs: [
-          'The sign-in token is kept in the browser’s localStorage, so on a shared or someone else’s computer, sign out when you finish.',
+          'Your sign-in is kept in a cookie in this browser for up to 24 hours, so on a shared or someone else’s computer, sign out when you finish.',
         ],
       },
       {

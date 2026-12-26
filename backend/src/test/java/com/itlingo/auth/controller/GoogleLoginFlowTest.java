@@ -11,14 +11,15 @@ import com.itlingo.auth.security.GoogleLoginSecurity;
 import com.itlingo.auth.security.GoogleLoginSuccessHandler;
 import com.itlingo.auth.security.JwtUtil;
 import com.itlingo.auth.security.SecurityConfig;
+import com.itlingo.auth.security.SessionCookie;
 import com.itlingo.auth.security.UserDetailsServiceImpl;
 import com.itlingo.auth.service.AuthService;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -34,19 +35,19 @@ import org.springframework.web.util.UriComponentsBuilder;
         "app.frontend-url=https://app.example.test:8443"
 })
 @Import({SecurityConfig.class, GoogleLoginSecurity.class, GoogleLoginSuccessHandler.class, GoogleLoginCodeStore.class,
-        FrontendOrigin.class})
+        FrontendOrigin.class, SessionCookie.class})
 class GoogleLoginFlowTest {
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private AuthService authService;
 
-    @MockBean
+    @MockitoBean
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private UserDetailsServiceImpl userDetailsService;
 
     @Test

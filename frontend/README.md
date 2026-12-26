@@ -30,3 +30,10 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Security headers
+
+`security-headers.js` is the only list of security headers (CSP, HSTS and others) for the web pages. `vite preview`
+and `scripts/visual-check.mjs` send it; the dev server sends it without CSP and HSTS. Any production web server must
+send the same list with every page and static file, but must not add it to proxied `/api` responses: the backend sets
+its own headers there.

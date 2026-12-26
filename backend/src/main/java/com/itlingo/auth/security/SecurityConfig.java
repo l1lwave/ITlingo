@@ -29,13 +29,18 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final AuthRateLimitFilter authRateLimitFilter;
+    private final AnswerRateLimitFilter answerRateLimitFilter;
     private final UserDetailsServiceImpl userDetailsService;
     // Optional so that @WebMvcTest slices that import only this class still start without Google beans.
     private final ObjectProvider<GoogleLoginSecurity> googleLogin;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter, UserDetailsServiceImpl userDetailsService,
+    public SecurityConfig(JwtAuthFilter jwtAuthFilter, AuthRateLimitFilter authRateLimitFilter,
+                          AnswerRateLimitFilter answerRateLimitFilter, UserDetailsServiceImpl userDetailsService,
                           ObjectProvider<GoogleLoginSecurity> googleLogin) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.authRateLimitFilter = authRateLimitFilter;
+        this.answerRateLimitFilter = answerRateLimitFilter;
         this.userDetailsService = userDetailsService;
         this.googleLogin = googleLogin;
     }
@@ -54,23 +59,25 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/google/exchange",
-                                "/api/auth/oauth2/**", "/error").permitAll()
+                                "/api/auth/logout", "/api/auth/oauth2/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/topics", "/api/topics/**", "/api/courses",
-                                "/api/flashcards").permitAll()
+                                "/api/flashcards", "/api/theory/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 // Explicit, so oauth2Login cannot install its redirect-to-Google entry point for API calls.
                 // 403 is the existing behaviour (known debt: should be 401).
                 .exceptionHandling(e -> e.authenticationEntryPoint(new Http403ForbiddenEntryPoint()))
                 .authenticationProvider(authenticationProvider())
+                // Per-IP limits run before any token or password work; the per-user limit needs the user.
+                .addFilterBefore(authRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(answerRateLimitFilter, JwtAuthFilter.class)
                 .build();
     }
 
     @Bean
     public AuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-        provider.setUserDetailsService(userDetailsService);
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder());
         return provider;
     }
@@ -90,7 +97,8 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(List.of(allowedOrigin));
         config.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", SessionCookie.CLIENT_HEADER));
+        // No allowCredentials: the session cookie is for the app's own origin only (ADR 0014).
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
         return source;

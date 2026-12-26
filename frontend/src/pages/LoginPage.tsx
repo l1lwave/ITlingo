@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import { useNavigate } from 'react-router-dom';
 import '@fontsource-variable/inter';
 import '../components/login/login.css';
-import { api, GOOGLE_SIGN_IN_URL, type Session } from '../api';
+import { api, ApiError, GOOGLE_SIGN_IN_URL } from '../api';
+import type { Session } from '../session';
 import { LanguageSwitch, useI18n, type MessageKey } from '../i18n';
 import AuroraBackground from '../components/login/AuroraBackground';
 import EmailForm from '../components/login/EmailForm';
@@ -13,7 +14,14 @@ import LoginHero from '../components/login/LoginHero';
 import type { EmailMode } from '../components/login/emailFormRules';
 import { useThemeColor } from '../components/login/useThemeColor';
 
-type Props = { onLogin: (session: Session) => void };
+type Props = {
+  onLogin: (session: Session) => void;
+  // The previous session ended because the backend no longer accepts it.
+  sessionExpired?: boolean;
+  // The user signed out, but the session cookie may still be in the browser.
+  signOutFailed?: boolean;
+  onRetrySignOut: () => Promise<void>;
+};
 
 const TOAST_MS = 2200;
 // Matches the panel slide-in in login.css, so focus lands after the email panel is in place.
@@ -32,7 +40,7 @@ function readGoogleReturn(): GoogleReturn {
   return { code: params.get('code'), failed: params.get('error') === 'google' };
 }
 
-export default function LoginPage({ onLogin }: Props) {
+export default function LoginPage({ onLogin, sessionExpired = false, signOutFailed = false, onRetrySignOut }: Props) {
   const { t } = useI18n();
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailMode, setEmailMode] = useState<EmailMode>('login');
@@ -45,6 +53,7 @@ export default function LoginPage({ onLogin }: Props) {
   const [lastMethod] = useState(readLastLoginMethod);
   // Busy from the start when a code is being exchanged.
   const [googleBusy, setGoogleBusy] = useState(googleReturn.code !== null);
+  const [signOutBusy, setSignOutBusy] = useState(false);
   const navigate = useNavigate();
   const emailButtonRef = useRef<HTMLButtonElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
@@ -84,9 +93,10 @@ export default function LoginPage({ onLogin }: Props) {
         saveLastLoginMethod('google');
         onLogin(session);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         setGoogleBusy(false);
-        showToast('login.googleFailed');
+        const tooMany = error instanceof ApiError && error.status === 429;
+        showToast(tooMany ? 'login.errors.tooMany' : 'login.googleFailed');
       });
   }, [googleReturn, navigate, onLogin, showToast]);
 
@@ -114,6 +124,12 @@ export default function LoginPage({ onLogin }: Props) {
       setGoogleBusy(false);
       showToast('login.googleFailed');
     }
+  };
+
+  const retrySignOut = async () => {
+    setSignOutBusy(true);
+    await onRetrySignOut();
+    setSignOutBusy(false);
   };
 
   const openEmail = () => {
@@ -172,6 +188,25 @@ export default function LoginPage({ onLogin }: Props) {
         </div>
 
         <section className="login-bottom">
+          {sessionExpired && (
+            <p className="login-notice" role="alert">
+              {t('login.sessionExpired')}
+            </p>
+          )}
+          {signOutFailed && (
+            <div className="login-notice" role="alert">
+              <p className="login-notice-text">{t('login.signOutFailed')}</p>
+              <button
+                className="login-text-btn login-notice-btn"
+                type="button"
+                disabled={signOutBusy}
+                aria-busy={signOutBusy}
+                onClick={() => void retrySignOut()}
+              >
+                {t('login.signOutRetry')}
+              </button>
+            </div>
+          )}
           {/* Register shows its own Byte greeting inside the form, so the hero steps aside there. */}
           {!(emailOpen && emailMode === 'register') && (
             emailOpen ? (

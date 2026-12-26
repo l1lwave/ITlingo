@@ -3,7 +3,6 @@ package com.itlingo.content;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.itlingo.content.ContentService.AnswerKey;
 import com.itlingo.content.ContentService.IndexPair;
 import com.itlingo.content.ContentService.PairGrade;
@@ -19,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.json.JsonMapper;
 
 // ADR 0008 views and grading. Repositories are mocks; entities are built in memory.
 @ExtendWith(MockitoExtension.class)
@@ -114,7 +114,7 @@ class ContentServiceExerciseTypesTest {
         assertThat(view.right()).isEmpty();
         assertThat(view.bank()).containsExactlyInAnyOrder("I", "fixed", "the", "bug", "fix", "bugs");
         assertThat(view.bank()).isNotEqualTo(List.of("I", "fixed", "the", "bug", "fix", "bugs"));
-        String json = new ObjectMapper().writeValueAsString(view);
+        String json = new JsonMapper().writeValueAsString(view);
         assertThat(json).doesNotContain("correct").doesNotContain("decoy").doesNotContain("I fixed the bug")
                 .doesNotContain("have");
     }
@@ -128,7 +128,7 @@ class ContentServiceExerciseTypesTest {
         assertThat(view.audioText()).isEqualTo("The build is green.");
         assertThat(view.options()).isEmpty();
         assertThat(view.bank()).isEmpty();
-        assertThat(new ObjectMapper().writeValueAsString(view)).doesNotContain("Build is green, yes");
+        assertThat(new JsonMapper().writeValueAsString(view)).doesNotContain("Build is green, yes");
     }
 
     @Test
@@ -143,7 +143,7 @@ class ContentServiceExerciseTypesTest {
             String partner = PAIRS.stream().filter(p -> p.getLeft().equals(left)).findFirst().orElseThrow().getRight();
             assertThat(view.right().get(i)).as("position %d", i).isNotEqualTo(partner);
         }
-        String json = new ObjectMapper().writeValueAsString(view);
+        String json = new JsonMapper().writeValueAsString(view);
         assertThat(json).doesNotContain("pairs").doesNotContain("left_text").doesNotContain("correct");
     }
 
@@ -289,7 +289,7 @@ class ContentServiceExerciseTypesTest {
 
     @Test
     void shouldNeverSendTheSeedInAView() throws Exception {
-        String json = new ObjectMapper().writeValueAsString(viewOf(match(13L, 987654321L)));
+        String json = new JsonMapper().writeValueAsString(viewOf(match(13L, 987654321L)));
 
         assertThat(json).doesNotContain("seed").doesNotContain("987654321");
         assertThat(Arrays.stream(QuestionView.class.getRecordComponents()).map(c -> c.getName()))

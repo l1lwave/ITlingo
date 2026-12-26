@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { api, type Flashcard } from '../api';
 import { CARDS_COURSE, CardsSession } from '../components/practice';
 import { XIcon } from '../components/mascot';
-import { useI18n, type Lang } from '../i18n';
+import { messageText, useI18n, type Lang, type Message } from '../i18n';
+import { requestErrorMessage } from '../requestError';
 import './flashcards.css';
 
 // IT English flashcards (ADR 0006 point 5, /practice/cards). Full screen, no stats row or tab bar.
@@ -11,7 +12,7 @@ import './flashcards.css';
 export default function FlashcardsPage() {
   const { lang, t } = useI18n();
   const [loaded, setLoaded] = useState<{ lang: Lang; cards: Flashcard[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Message | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -22,8 +23,8 @@ export default function FlashcardsPage() {
         setLoaded({ lang, cards });
         setError(null);
       })
-      .catch((e: Error) => {
-        if (!cancelled) setError(e.message);
+      .catch((e: unknown) => {
+        if (!cancelled) setError(requestErrorMessage(e));
       });
     return () => {
       cancelled = true;
@@ -39,7 +40,7 @@ export default function FlashcardsPage() {
             <XIcon size={22} />
           </Link>
         </header>
-        {error ? <p className="error">{error}</p> : <p>{t('quiz.loading')}</p>}
+        {error ? <p className="error">{messageText(t, error)}</p> : <p>{t('quiz.loading')}</p>}
       </section>
     );
   }

@@ -438,7 +438,7 @@
                  autocapitalize="none" spellcheck="false" placeholder="Почта" required />
           <label class="sr-only" for="password">Пароль</label>
           <input class="field" id="password" type="password" autocomplete="current-password"
-                 placeholder="Пароль" required minlength="6" />
+                 placeholder="Пароль" required minlength="8" />
           <button class="btn btn-light" type="submit" data-method="email">Войти</button>
         </form>
       </div>
@@ -547,7 +547,7 @@
       emailPanel.addEventListener('submit', function (event) {
         event.preventDefault();
         if (!emailInput.checkValidity()) { emailInput.focus(); showToast('Введите корректную почту'); return; }
-        if (!passwordInput.checkValidity()) { passwordInput.focus(); showToast('Пароль — минимум 6 символов'); return; }
+        if (!passwordInput.checkValidity()) { passwordInput.focus(); showToast('Пароль — минимум 8 символов'); return; }
         completeSignIn('email');
         passwordInput.value = '';
         showOptions();

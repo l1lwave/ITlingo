@@ -1,13 +1,24 @@
 server:
   port: 8081
+  # Explicit, because Spring Boot turns it on by itself on some platforms. The only reader of X-Forwarded-For is
+  # the rate limiter, see security.rate-limit.trusted-proxies.
+  forward-headers-strategy: none
 
 spring:
   application:
     name: auth-service
+  config:
+    # Local settings: backend/.env, git-ignored, created by scripts/init-dev-env.sh (found when the working
+    # directory is backend/). Real environment variables win over this file.
+    import: "optional:file:.env[.properties]"
+  jackson:
+    # Read and write JSON as before Spring Boot 4 (for example text after the JSON body is ignored, not a 400).
+    use-jackson2-defaults: true
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/itlingo?createDatabaseIfNotExist=true}
-    username: ${SPRING_DATASOURCE_USERNAME:root}
-    password: ${SPRING_DATASOURCE_PASSWORD:root}
+    # No defaults on purpose: the app does not start without them.
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
@@ -15,11 +26,28 @@ spring:
     show-sql: false
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
+        # MySQLDialect without CHECK constraints in the generated schema (F5).
+        dialect: com.itlingo.NoCheckMySQLDialect
 
 jwt:
-  secret: ${JWT_SECRET:changeme-local-dev-jwt-secret-do-not-use-in-production}
+  # Required: at least 32 bytes. JwtUtil stops the start when it is missing, shorter or the old public default.
+  secret: ${JWT_SECRET:}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+security:
+  session-cookie:
+    # The web session cookie (ADR 0014) is sent over https only. Set to false only for local http development.
+    secure: ${SESSION_COOKIE_SECURE:true}
+  # Over a limit the answer is 429 with Retry-After. Fixed windows, counted in memory per instance.
+  rate-limit:
+    login-per-ip-per-minute: ${RATE_LIMIT_LOGIN_PER_IP:10}
+    login-per-account-per-15-minutes: ${RATE_LIMIT_LOGIN_PER_ACCOUNT:20}
+    register-per-ip-per-minute: ${RATE_LIMIT_REGISTER_PER_IP:5}
+    google-exchange-per-ip-per-minute: ${RATE_LIMIT_GOOGLE_EXCHANGE_PER_IP:10}
+    answers-per-user-per-minute: ${RATE_LIMIT_ANSWERS_PER_USER:120}
+    # Number of reverse proxies in front of the app that each append to X-Forwarded-For. With 0 the header is
+    # ignored. A number that is too high lets clients choose their own IP.
+    trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:0}
 
 # Google sign-in, server-side OAuth2/OIDC redirect flow (ADR 0010). Built in GoogleLoginSecurity instead
 # of spring.security.oauth2.client.registration.google, because Spring Boot refuses to start with an empty

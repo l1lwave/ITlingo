@@ -15,6 +15,8 @@ type Props = {
   canCheck: boolean;
   // True while the answer request is in flight: the check button is locked.
   submitting: boolean;
+  // Why the last answer was not sent, shown above the check button; null when there is nothing to show.
+  submitError: string | null;
   onCheck: () => void;
   onContinue: () => void;
   // Focus moves here after checking (set by QuizPage).
@@ -30,6 +32,7 @@ export default function QuizResultPanel({
   pairsAnswer = false,
   canCheck,
   submitting,
+  submitError,
   onCheck,
   onContinue,
   buttonRef,
@@ -96,6 +99,11 @@ export default function QuizResultPanel({
           </>
         )}
       </div>
+      {!result && submitError && (
+        <p className="error quiz-submit-error" role="alert">
+          {submitError}
+        </p>
+      )}
       {!result && (
         <button
           type="button"

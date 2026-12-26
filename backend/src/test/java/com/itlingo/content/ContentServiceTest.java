@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.itlingo.content.ContentService.AnswerKey;
@@ -169,17 +170,36 @@ class ContentServiceTest {
     void shouldMapEachTopicSlugToItsQuestionIdsInTopicOrder() {
         Topic java = new Topic("java", "Java Basics", "Core concepts", null, null, null, 0);
         Topic git = new Topic("git", "Git", "Version control", null, null, null, 1);
+        Topic sql = new Topic("sql", "SQL", "Queries", null, null, null, 2);
         // Returned in the wrong order: the service sorts by position.
-        when(topics.findAll()).thenReturn(List.of(git, java));
-        when(questions.findByTopicSlugOrderByIdAsc("java"))
-                .thenReturn(List.of(question(7L, java), question(8L, java)));
-        when(questions.findByTopicSlugOrderByIdAsc("git")).thenReturn(List.of());
+        when(topics.findAll()).thenReturn(List.of(sql, git, java));
+        // Ids ascending over all topics, as the query returns them, so the topics are interleaved.
+        when(questions.findAllTopicQuestionIds()).thenReturn(List.of(
+                new TopicQuestionId("sql", 3L),
+                new TopicQuestionId("java", 7L),
+                new TopicQuestionId("sql", 8L),
+                new TopicQuestionId("java", 9L)));
 
         LinkedHashMap<String, List<Long>> result = service.questionIdsByTopic();
 
+        // git has no questions: it stays in its place with an empty list.
         assertThat(result).containsExactly(
-                Map.entry("java", List.of(7L, 8L)),
-                Map.entry("git", List.of()));
+                Map.entry("java", List.of(7L, 9L)),
+                Map.entry("git", List.of()),
+                Map.entry("sql", List.of(3L, 8L)));
+    }
+
+    @Test
+    void shouldReadQuestionIdsOfAllTopicsInOneQueryWithoutLoadingQuestions() {
+        when(topics.findAll()).thenReturn(List.of(
+                topic("java", "Java Basics", null, 0),
+                topic("git", "Git", null, 1)));
+        when(questions.findAllTopicQuestionIds()).thenReturn(List.of(new TopicQuestionId("java", 7L)));
+
+        service.questionIdsByTopic();
+
+        verify(questions).findAllTopicQuestionIds();
+        verifyNoMoreInteractions(questions);
     }
 
     @Test
@@ -187,7 +207,6 @@ class ContentServiceTest {
         when(topics.findAll()).thenReturn(List.of());
 
         assertThat(service.questionIdsByTopic()).isEmpty();
-        verify(questions, never()).findByTopicSlugOrderByIdAsc(anyString());
     }
 
     @Test
@@ -303,7 +322,7 @@ class ContentServiceTest {
                 topic("custom", "Aaa custom", null, null),
                 topic("js-async", "Async JavaScript", null, 7),
                 topic("js-basics", "JavaScript Basics", null, 6)));
-        when(questions.findByTopicSlugOrderByIdAsc(anyString())).thenReturn(List.of());
+        when(questions.findAllTopicQuestionIds()).thenReturn(List.of());
 
         assertThat(service.questionIdsByTopic().keySet()).containsExactly("js-basics", "js-async", "custom");
         assertThat(service.listTopics(Lang.EN)).extracting(TopicView::slug)

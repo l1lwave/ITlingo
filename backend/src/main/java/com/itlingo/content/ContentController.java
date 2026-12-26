@@ -90,7 +90,12 @@ public class ContentController {
         return protobuf(ContentProtoMapper.questions(questions(slug, lang)).toByteArray());
     }
 
+    // An empty list is a message of 0 bytes. Written as a body, Tomcat commits the response before Spring Security
+    // has added its headers (nosniff, no-store and others), so it is sent as a response without a body instead.
     private static ResponseEntity<byte[]> protobuf(byte[] body) {
+        if (body.length == 0) {
+            return ResponseEntity.ok().contentType(PROTOBUF_TYPE).build();
+        }
         return ResponseEntity.ok().contentType(PROTOBUF_TYPE).body(body);
     }
 }

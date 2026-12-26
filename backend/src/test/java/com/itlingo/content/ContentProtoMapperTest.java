@@ -2,8 +2,6 @@ package com.itlingo.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Message;
 import com.itlingo.content.ContentService.CourseView;
@@ -13,10 +11,11 @@ import com.itlingo.content.ContentService.TopicView;
 import com.itlingo.content.proto.ItlingoProto;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Round trip of every content message (ADR 0011): view -> message -> bytes -> parsed message, then the
@@ -25,7 +24,7 @@ import org.junit.jupiter.api.Test;
  */
 class ContentProtoMapperTest {
 
-    private final ObjectMapper json = new ObjectMapper();
+    private final JsonMapper json = new JsonMapper();
 
     @Test
     void shouldRoundTripCoursesWithTheSameFieldsAsJson() throws Exception {
@@ -122,7 +121,7 @@ class ContentProtoMapperTest {
     // corresponds to JSON null.
     private static void assertSameAsJson(Message message, JsonNode node) {
         Set<String> jsonNames = new HashSet<>();
-        node.fieldNames().forEachRemaining(jsonNames::add);
+        jsonNames.addAll(node.propertyNames());
         Set<String> protoNames = new HashSet<>();
         for (FieldDescriptor field : message.getDescriptorForType().getFields()) {
             protoNames.add(field.getJsonName());
@@ -130,8 +129,8 @@ class ContentProtoMapperTest {
             assertThat(value).as(field.getJsonName()).isNotNull();
             if (field.isRepeated()) {
                 List<String> expected = new ArrayList<>();
-                for (Iterator<JsonNode> it = value.elements(); it.hasNext(); ) {
-                    expected.add(it.next().asText());
+                for (JsonNode element : value) {
+                    expected.add(element.asString());
                 }
                 assertThat(message.getField(field)).as(field.getJsonName()).isEqualTo(expected);
             } else if (field.hasPresence() && !message.hasField(field)) {
@@ -139,7 +138,7 @@ class ContentProtoMapperTest {
             } else if (field.getJavaType() == FieldDescriptor.JavaType.LONG) {
                 assertThat(message.getField(field)).as(field.getJsonName()).isEqualTo(value.asLong());
             } else {
-                assertThat(message.getField(field)).as(field.getJsonName()).isEqualTo(value.asText());
+                assertThat(message.getField(field)).as(field.getJsonName()).isEqualTo(value.asString());
             }
         }
         assertThat(protoNames).as("message fields equal JSON fields").isEqualTo(jsonNames);

@@ -170,17 +170,18 @@ public class ContentService {
     }
 
     /**
-     * Question ids of every topic, keyed by topic slug. Topics are in the same order as {@link #listTopics};
-     * a topic without questions maps to an empty list.
+     * Question ids (ascending) of every topic, keyed by topic slug. Topics are in the same order as
+     * {@link #listTopics}; a topic without questions maps to an empty list.
      */
     @Transactional(readOnly = true)
     public LinkedHashMap<String, List<Long>> questionIdsByTopic() {
+        // One query for all topics: a query per topic would also load every question with its options.
+        Map<String, List<Long>> idsBySlug = questions.findAllTopicQuestionIds().stream()
+                .collect(Collectors.groupingBy(TopicQuestionId::topicSlug,
+                        Collectors.mapping(TopicQuestionId::questionId, Collectors.toList())));
         LinkedHashMap<String, List<Long>> result = new LinkedHashMap<>();
         for (Topic topic : allTopicsInOrder()) {
-            List<Long> ids = questions.findByTopicSlugOrderByIdAsc(topic.getSlug()).stream()
-                    .map(Question::getId)
-                    .toList();
-            result.put(topic.getSlug(), ids);
+            result.put(topic.getSlug(), idsBySlug.getOrDefault(topic.getSlug(), List.of()));
         }
         return result;
     }

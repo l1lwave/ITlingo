@@ -23,6 +23,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                         .password(u.getPassword())
                         .roles("USER")
                         .build())
-                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 }

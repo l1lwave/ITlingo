@@ -22,9 +22,11 @@ WebKit blog) found:
 1. Ship a web app manifest, original ITlingo icons (192, 512, a separate maskable 512 with the logo
    inside the central 80% safe zone, and a 180×180 apple-touch-icon), and the related meta tags.
 2. Ship a small hand-written service worker (`public/sw.js`) that:
-   - caches only `offline.html` (versioned cache name, old caches deleted on activate);
-   - handles only top-level navigation requests, network-first, falling back to `offline.html`;
-   - never intercepts `/api/*` or any non-GET request and never caches JS/CSS assets or API responses;
+   - caches only `offline.html` and, since T48 (no inline code under the CSP), its `offline.js` and
+     `offline.css` (versioned cache name, old caches deleted on activate);
+   - handles only top-level navigation requests, network-first, falling back to `offline.html`, and
+     those two files, cache-first;
+   - never intercepts `/api/*` or any non-GET request and never caches the app's JS/CSS assets or API responses;
    - is registered only in production builds (`import.meta.env.PROD`), never in `npm run dev`.
 3. Do not add `vite-plugin-pwa` or Workbox.
 
