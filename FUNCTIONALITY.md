@@ -9,7 +9,8 @@ For setup and architecture, see [README.md](README.md).
 
 ITlingo helps people prepare for IT interviews in a Duolingo-style flow. A user registers, chooses a course
 and a topic, answers exercises, earns XP for correct answers and keeps a daily streak. Mistakes can be reviewed
-later, and flashcards help memorise terms.
+later, and flashcards help memorise terms. A separate Theory section has chapters to read. The app runs in the browser
+and as a native iPhone app (section 7).
 
 ---
 
@@ -25,8 +26,8 @@ Courses are defined in `backend/src/main/java/com/itlingo/content/StarterContent
 | JavaScript | programming | starter topics |
 
 Each topic has a title and description (EN and RU) and a list of questions. Every question has a prompt and an
-explanation in both languages. Content is seeded at startup only when the database is empty; new questions are
-added on each start (matched by topic and English prompt). Restart the backend after content changes.
+explanation in both languages. On every start the backend adds missing starter content (questions are
+matched by topic and English prompt); it never deletes or overwrites text. Restart the backend after content changes.
 
 ### 2.1 Question types
 
@@ -41,6 +42,12 @@ added on each start (matched by topic and English prompt). Restart the backend a
 
 After each answer the user sees whether it was correct and the explanation.
 
+### 2.2 Theory
+
+Java interview theory in English: 36 markdown chapters with images and a word glossary in
+`backend/src/main/resources/theory/java/`. The backend reads them at startup and does not start if a file is missing or
+invalid. Nothing is stored in the database.
+
 ---
 
 ## 3. Screens (frontend, `frontend/src/`)
@@ -48,13 +55,16 @@ After each answer the user sees whether it was correct and the explanation.
 ### 3.1 Sign-in and registration — `LoginPage.tsx`
 - Email and password sign-in. Registration creates the account and signs in immediately.
 - **Google sign-in** (optional): the page starts a server-side OAuth flow. The backend returns a one-time code
-  that the page exchanges for a session. The button is shown only when Google sign-in is configured on the server.
-- The session (JWT and basic user data) is stored in `localStorage` under `itlingo.session` and attached to API
-  calls as `Authorization: Bearer <token>`.
+  that the page exchanges for a session.
+  If Google sign-in is not configured on the server, the start address answers `503`.
+- The session token is kept in the `HttpOnly` cookie `itlingo_session`, which page scripts cannot read. `localStorage`
+  holds only the profile (id, name, email) under `itlingo.session`.
+- After too many attempts the page asks the user to wait. A sign-in without an answer stops after 15 seconds.
+- If the server does not confirm a sign-out, the sign-in page says so and offers to finish it.
 
 ### 3.2 Learning path and topic picker — `TopicsPage.tsx`, `path.css`
 - The main screen shows the topics of the selected course as a zigzag path, with a banner at the top.
-- **Course switcher** (`CourseSwitcher`): choose the course; the path, flashcards and mistakes follow the choice.
+- **Course switcher** (`CourseSwitcher`): choose the course; the path and mistakes follow the choice.
 - **Topic picker**: the banner opens a list of all topics of the course; choosing one opens its topic screen.
 - Each path node leads to the topic screen. The node shows the topic's progress.
 
@@ -74,27 +84,33 @@ After each answer the user sees whether it was correct and the explanation.
   mistakes session).
 
 ### 3.5 Practice — `PracticePage.tsx`
-- Entry point to mistake review and flashcards for the selected course.
+- Entry point to mistake review (for the selected course) and to the flashcards.
 
 ### 3.6 Mistakes — `MistakesPage.tsx`
 - Up to 20 questions whose **latest** answer was wrong, for the selected course. Opening one starts a mini lesson
   of these questions. A question leaves the list once it is answered correctly.
 
 ### 3.7 Flashcards — `FlashcardsPage.tsx`
-- Cards with a term, a meaning and an example for the selected course. The course is required.
+- English IT terms with a meaning and an example, the same for every selected course. The known cards are remembered
+  on the device.
 
-### 3.8 Profile — `ProfilePage.tsx`
+### 3.8 Theory — `TheoryCoursesPage.tsx`, `TheoryChaptersPage.tsx`, `TheoryReaderPage.tsx`
+- Course list (only Java for now), then the chapters of the course, then the reader.
+- Any word outside the code can be tapped to see its Russian translation. For a word inside a link, the bubble also has
+  a button that follows the link.
+
+### 3.9 Profile — `ProfilePage.tsx`
 - The user's name, current **streak** (days), total **XP**, the interface language switch and a logout button.
 
-### 3.9 Shared chrome
+### 3.10 Shared chrome
 - **Top bar**: course switcher on the left; streak (flame) and XP (bolt) on the right.
-- **Bottom navigation** between the main screens (`components/nav/BottomNav.tsx`).
+- **Bottom navigation**: Path, Practice, Theory and Profile (`components/nav/BottomNav.tsx`).
 - **Language switch**: English and Russian, saved in `localStorage` (`itlingo.lang`).
 - **Legal pages**: Privacy and Terms (`PrivacyPage.tsx`, `TermsPage.tsx`).
-- **Glossary**: words in the English course can be tapped for a short translation. The glossary data is loaded
+- **Glossary**: English words in the exercises can be tapped for a short Russian translation. The glossary data is loaded
   on demand from `frontend/public/glossary`.
 
-### 3.10 Installable app — `manifest.webmanifest`, `sw.js`, `offline.html`
+### 3.11 Installable app — `manifest.webmanifest`, `sw.js`, `offline.html`
 - The service worker is registered in production builds. It caches only the offline page: when the network is
   down, that page is shown. JavaScript, CSS and API responses always come from the network.
 
@@ -127,7 +143,7 @@ After each answer the user sees whether it was correct and the explanation.
 
 ## 5. API endpoints
 
-Base path `/api`. Public means no token is needed.
+Base path `/api`. Public means no session is needed; "session" means the cookie or the token described in section 6.
 
 ### 5.1 Authentication (`auth` module)
 
@@ -135,11 +151,13 @@ Base path `/api`. Public means no token is needed.
 |---|---|---|---|
 | POST | `/api/auth/register` | public | create an account and return a session |
 | POST | `/api/auth/login` | public | sign in with email and password |
-| GET | `/api/auth/me` | JWT | current user |
+| POST | `/api/auth/logout` | public | remove the web session cookie; needs the header `X-ITlingo-Client: web` |
+| GET | `/api/auth/me` | session | current user |
 | GET | `/api/auth/oauth2/google` | public | start Google sign-in (redirects to Google) |
 | POST | `/api/auth/google/exchange` | public | trade the one-time code from Google for a session |
 
-Google endpoints answer `503` when Google sign-in is not configured.
+The start address answers `503` when Google sign-in is not configured. Over a request limit the answer is `429` with
+`Retry-After`.
 
 ### 5.2 Content (`content` module)
 
@@ -150,21 +168,49 @@ Google endpoints answer `503` when Google sign-in is not configured.
 | GET | `/api/topics/{slug}/questions?lang=` | public | questions of a topic, without the correct answers |
 | GET | `/api/flashcards?lang=&course=` | public | flashcards of a course (course is required) |
 
-Content responses can be Protobuf; the frontend requests them that way.
+Responses are JSON. Protobuf is available on request; the current clients do not use it.
 
-### 5.3 Progress (`progress` module)
+### 5.3 Theory (`theory` module)
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/answers` | JWT | submit an answer and get the result (XP, streak, correctness, explanation) |
-| GET | `/api/me/stats` | JWT | XP and streak |
-| GET | `/api/me/progress` | JWT | per-topic progress `{slug, total, correct}` |
-| GET | `/api/me/mistakes?lang=&course=` | JWT | up to 20 mistakes for a course |
+| GET | `/api/theory/courses` | public | courses that have theory |
+| GET | `/api/theory/{course}/chapters` | public | list of chapters |
+| GET | `/api/theory/{course}/chapters/{chapter}` | public | one chapter as a list of blocks |
+| GET | `/api/theory/{course}/glossary` | public | English words with Russian translations |
+| GET | `/api/theory/{course}/images/**` | public | images of the chapters |
+
+An unknown course, chapter or image gives `404`.
+
+### 5.4 Progress (`progress` module)
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| POST | `/api/answers` | session | submit an answer and get the result (XP, streak, correctness, explanation) |
+| GET | `/api/me/stats` | session | XP and streak |
+| GET | `/api/me/progress` | session | per-topic progress `{slug, total, correct}` |
+| GET | `/api/me/mistakes?lang=&course=` | session | up to 20 mistakes for a course |
 
 ---
 
 ## 6. Accounts and security
 
-- Passwords are stored hashed. Registration and login return a JWT valid for one day by default.
-- Every request to a protected endpoint needs `Authorization: Bearer <token>`.
+- Passwords are stored hashed. A new password needs at least 8 characters and at most 72 bytes.
+- **Web:** the page sends `X-ITlingo-Client: web`, and the backend puts the JWT into a cookie (`HttpOnly`,
+  `SameSite=Strict`, https only by default) and leaves it out of the response body. A request that changes data with
+  this cookie must also carry the header; this protects against cross-site requests.
+- **iPhone app and other clients:** without that header the JWT comes in the response body and is sent as
+  `Authorization: Bearer <token>`. The iPhone app keeps it in the Keychain.
+- A session lasts one day by default.
+- **Request limits** (defaults): 10 sign-ins per minute from one address, 20 attempts per account in 15 minutes,
+  5 registrations per minute from one address, 120 answers per minute from one user.
+- The sign-in answer does not reveal whether an email is registered; registration does.
 - Known limitations are listed in the README.
+
+---
+
+## 7. iPhone app (`ios/`)
+
+- The same four tabs as the web: Path, Practice, Theory and Profile, in English and Russian.
+- All question types, mistake review, flashcards, tappable words and the theory reader.
+- Email and password sign-in only. The server address can be changed on the sign-in screen.
