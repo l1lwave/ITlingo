@@ -9,8 +9,6 @@ import com.itlingo.content.ContentService.TopicQuestionView;
 import com.itlingo.content.Lang;
 import com.itlingo.content.Question;
 import com.itlingo.content.QuestionType;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,6 +20,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * The submit methods are deliberately not {@code @Transactional}: they validate and grade first, and only an
+ * accepted answer opens the locking transaction of {@link AnswerRecorder}. With one transaction around both, a
+ * rejected answer of a new user would roll back the freshly inserted {@code user_stats} row, and MySQL then
+ * deadlocks the user's other answers waiting for it (T52).
+ */
 @Service
 public class ProgressService {
 
@@ -41,11 +45,14 @@ public class ProgressService {
     private final AttemptRepository attempts;
     private final UserStatsRepository stats;
     private final ContentService content;
+    private final AnswerRecorder recorder;
 
-    public ProgressService(AttemptRepository attempts, UserStatsRepository stats, ContentService content) {
+    public ProgressService(AttemptRepository attempts, UserStatsRepository stats, ContentService content,
+                           AnswerRecorder recorder) {
         this.attempts = attempts;
         this.stats = stats;
         this.content = content;
+        this.recorder = recorder;
     }
 
     /**
@@ -54,7 +61,6 @@ public class ProgressService {
      * @throws ResponseStatusException 404 for an unknown question; 400 for any other type (it needs a text
      *                                 or pairs) or an index outside the options
      */
-    @Transactional
     public AnswerResult submitAnswer(String userId, long questionId, int selectedIndex, Lang lang) {
         AnswerKey key = content.findAnswerKey(questionId, lang)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Question not found"));
@@ -79,7 +85,6 @@ public class ProgressService {
      * @throws ResponseStatusException 404 for an unknown question; 400 for a question of another type or a
      *                                 blank text or one longer than {@link Question#MAX_ANSWER_LENGTH}
      */
-    @Transactional
     public AnswerResult submitTextAnswer(String userId, long questionId, String text, Lang lang) {
         // Re-checked here although the controller validates it too: the service never trusts its caller.
         if (text == null || text.isBlank() || text.length() > Question.MAX_ANSWER_LENGTH) {
@@ -109,7 +114,6 @@ public class ProgressService {
      *                                 pairs, more than {@link Question#MAX_PAIRS} pairs, a null pair, an
      *                                 index outside the shown lists, or the same index twice on one side
      */
-    @Transactional
     public AnswerResult submitPairAnswer(String userId, long questionId, List<IndexPair> pairs, Lang lang) {
         // Re-checked here although the controller validates the shape too: the service never trusts its caller.
         if (pairs == null || pairs.isEmpty() || pairs.size() > Question.MAX_PAIRS) {
@@ -143,31 +147,21 @@ public class ProgressService {
                 grade.score(), null, false);
     }
 
-    /** Saves the attempt, applies the XP and streak rules (same for every question type) and builds the result. */
+    /** Records the graded answer (same rules for every question type) and builds the result. */
     private AnswerResult record(String userId, long questionId, int selectedIndex, boolean correct,
                                 int correctIndex, String explanation, Integer score, String expected,
                                 boolean articleOnly) {
-        // XP is awarded only the first time a question is answered correctly.
-        boolean firstCorrect = correct && !attempts.existsByUserIdAndQuestionIdAndCorrectTrue(userId, questionId);
-
-        attempts.save(new Attempt(userId, questionId, selectedIndex, correct, LocalDateTime.now()));
-
-        UserStats userStats = loadOrCreate(userId);
-        if (firstCorrect) {
-            userStats.addXp(XP_PER_CORRECT_ANSWER);
-        }
-        userStats.recordActivity(LocalDate.now());
-        stats.save(userStats);
-
+        AnswerRecorder.Recorded recorded = recorder.record(userId, questionId, selectedIndex, correct);
         return new AnswerResult(correct, correctIndex, explanation,
-                firstCorrect ? XP_PER_CORRECT_ANSWER : 0, userStats.getXp(), userStats.getStreakDays(),
-                score, expected, articleOnly);
+                recorded.xpGained(), recorded.totalXp(), recorded.streakDays(), score, expected, articleOnly);
     }
 
-    @Transactional
+    /** A user without a stats row has not answered yet: 0 XP and streak 0. Never writes and never waits for a lock. */
+    @Transactional(readOnly = true)
     public StatsView getStats(String userId) {
-        UserStats userStats = loadOrCreate(userId);
-        return new StatsView(userStats.getXp(), userStats.getStreakDays());
+        return stats.findById(userId)
+                .map(userStats -> new StatsView(userStats.getXp(), userStats.getStreakDays()))
+                .orElseGet(() -> new StatsView(0, 0));
     }
 
     /**
@@ -213,10 +207,6 @@ public class ProgressService {
                 .map(AttemptOutcome::questionId)
                 .toList();
         return content.listQuestionsWithTopic(questionIds, lang);
-    }
-
-    private UserStats loadOrCreate(String userId) {
-        return stats.findById(userId).orElseGet(() -> stats.save(new UserStats(userId)));
     }
 
     /**

@@ -57,11 +57,11 @@ class ProgressServiceExerciseTypesTest {
 
     @BeforeEach
     void setUp() {
-        service = new ProgressService(attempts, stats, content);
+        service = new ProgressService(attempts, stats, content, new AnswerRecorder(attempts, stats));
     }
 
     private void givenStatsAreSaved() {
-        when(stats.findById(USER)).thenReturn(Optional.empty());
+        when(stats.findById(USER)).thenReturn(Optional.of(new UserStats(USER)));
         when(stats.save(any(UserStats.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 

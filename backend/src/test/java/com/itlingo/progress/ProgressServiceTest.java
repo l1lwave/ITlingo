@@ -8,12 +8,14 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.itlingo.content.ContentService;
 import com.itlingo.content.ContentService.AnswerKey;
 import com.itlingo.content.Lang;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
@@ -45,14 +48,14 @@ class ProgressServiceTest {
     // A new service per test; no state is shared between tests.
     @BeforeEach
     void setUp() {
-        service = new ProgressService(attempts, stats, content);
+        service = new ProgressService(attempts, stats, content, new AnswerRecorder(attempts, stats));
     }
 
     @Test
     void shouldAwardXpWhenQuestionIsAnsweredCorrectlyForTheFirstTime() {
         when(content.findAnswerKey(1L, Lang.EN)).thenReturn(Optional.of(new AnswerKey(2, "Because C.", 4)));
         when(attempts.existsByUserIdAndQuestionIdAndCorrectTrue(USER, 1L)).thenReturn(false);
-        when(stats.findById(USER)).thenReturn(Optional.empty());
+        when(stats.findById(USER)).thenReturn(Optional.of(new UserStats(USER)));
         when(stats.save(any(UserStats.class))).thenAnswer(inv -> inv.getArgument(0));
 
         ProgressService.AnswerResult result = service.submitAnswer(USER, 1L, 2, Lang.EN);
@@ -82,7 +85,7 @@ class ProgressServiceTest {
     @Test
     void shouldNotAwardXpAndNotCheckHistoryWhenAnswerIsWrong() {
         when(content.findAnswerKey(1L, Lang.EN)).thenReturn(Optional.of(new AnswerKey(2, "Because C.", 4)));
-        when(stats.findById(USER)).thenReturn(Optional.empty());
+        when(stats.findById(USER)).thenReturn(Optional.of(new UserStats(USER)));
         when(stats.save(any(UserStats.class))).thenAnswer(inv -> inv.getArgument(0));
 
         ProgressService.AnswerResult result = service.submitAnswer(USER, 1L, 0, Lang.EN);
@@ -130,7 +133,7 @@ class ProgressServiceTest {
     void shouldPassRussianLangToContentAndReturnRussianExplanation() {
         when(content.findAnswerKey(1L, Lang.RU)).thenReturn(Optional.of(new AnswerKey(2, "Потому что C.", 4)));
         when(attempts.existsByUserIdAndQuestionIdAndCorrectTrue(USER, 1L)).thenReturn(false);
-        when(stats.findById(USER)).thenReturn(Optional.empty());
+        when(stats.findById(USER)).thenReturn(Optional.of(new UserStats(USER)));
         when(stats.save(any(UserStats.class))).thenAnswer(inv -> inv.getArgument(0));
 
         ProgressService.AnswerResult result = service.submitAnswer(USER, 1L, 2, Lang.RU);
@@ -140,14 +143,32 @@ class ProgressServiceTest {
     }
 
     @Test
-    void shouldCreateStatsRowWhenUserHasNoStatsYet() {
+    void shouldReturnZeroStatsWithoutWritingWhenUserHasNoStatsYet() {
         when(stats.findById(USER)).thenReturn(Optional.empty());
-        when(stats.save(any(UserStats.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ProgressService.StatsView view = service.getStats(USER);
+        assertThat(service.getStats(USER)).isEqualTo(new ProgressService.StatsView(0, 0));
+        verify(stats, never()).createOrLock(anyString());
+        verify(stats, never()).save(any(UserStats.class));
+    }
 
-        assertThat(view).isEqualTo(new ProgressService.StatsView(0, 0));
-        verify(stats).save(any(UserStats.class));
+    @Test
+    void shouldNotTouchStatsWhenAnswerIsRejected() {
+        when(content.findAnswerKey(1L, Lang.EN)).thenReturn(Optional.of(new AnswerKey(2, "Because C.", 4)));
+        when(content.findAnswerKey(99L, Lang.EN)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.submitAnswer(USER, 1L, 4, Lang.EN)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.submitAnswer(USER, 99L, 0, Lang.EN)).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(stats, attempts);
+    }
+
+    @Test
+    void shouldGradeOutsideTheLockingTransaction() {
+        // A transaction on a submit method would make the question the first read, before the lock (double XP).
+        assertThat(ProgressService.class.isAnnotationPresent(Transactional.class)).isFalse();
+        assertThat(Arrays.stream(ProgressService.class.getDeclaredMethods())
+                .filter(m -> m.getName().startsWith("submit")))
+                .hasSize(3)
+                .noneMatch(m -> m.isAnnotationPresent(Transactional.class));
     }
 
     @Test
@@ -331,7 +352,7 @@ class ProgressServiceTest {
             new AnswerKey(-1, "Past simple.", 0, com.itlingo.content.QuestionType.TRANSLATE);
 
     private void givenStatsAreSaved() {
-        when(stats.findById(USER)).thenReturn(Optional.empty());
+        when(stats.findById(USER)).thenReturn(Optional.of(new UserStats(USER)));
         when(stats.save(any(UserStats.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
